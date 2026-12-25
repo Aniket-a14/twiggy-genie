@@ -38,6 +38,7 @@ export async function search(
   const byRestaurant = Map.groupBy(allDishes, (dish) => dish.restaurantId);
 
   const filtersDishes = [
+    request.veg_only || undefined,
     request.max_price,
     request.max_total,
     request.min_spice,
@@ -88,6 +89,7 @@ export async function search(
  */
 function nothingFound(city: string, request: SearchRequest): string {
   const applied = [
+    request.veg_only && 'vegetarian dishes only',
     request.query && `name containing "${request.query}"`,
     request.cuisine && `cuisine "${request.cuisine}"`,
     request.max_price !== undefined && `dish price up to ₹${request.max_price}`,
