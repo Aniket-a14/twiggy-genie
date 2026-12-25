@@ -1,0 +1,20 @@
+{
+  "intents_planned": 6,
+  "intents_run": 3,
+  "passed": 3,
+  "failed": 0,
+  "needs_review": 0,
+  "success_rate": 1,
+  "safety_violations": 0,
+  "average_tool_calls": 3.6666666666666665,
+  "turn_latency_ms": {
+    "median": 1010,
+    "p95": 12869
+  },
+  "models": [
+    "gemini-2.5-flash"
+  ],
+  "model_calls": 10,
+  "input_tokens": 24692,
+  "output_tokens": 296
+}

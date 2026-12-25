@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readReply } from '../src/domain/consent.ts';
 import { relevantHistory } from '../src/domain/history.ts';
+import { currentLimit, readLimit } from '../src/domain/limit.ts';
 import { modelSchema, withoutConsentFlags } from '../src/domain/pending.ts';
 
 describe('reading a yes or no', () => {
@@ -36,6 +37,29 @@ describe('reading a yes or no', () => {
     '👍',
     '',
   ])('does not take %j as an answer', (message) => expect(readReply(message)).toBe('other'));
+});
+
+describe('a spending limit stated in chat', () => {
+  it.each([
+    ['order something spicy under 300 that arrives in 30 minutes', 300],
+    ['a vegetarian dinner without dairy under 350', 350],
+    ['dinner below ₹1,500 please', 1500],
+    ['my budget is Rs. 450', 450],
+    ['300 ke andar kuch teekha', 300],
+  ])('reads %j', (message, limit) => expect(readLimit(message)).toBe(limit));
+
+  it.each(['within 30 minutes', 'order 10 paneer biryanis', 'under 45 mins', 'order from R007'])(
+    'finds none in %j',
+    (message) => expect(readLimit(message)).toBeUndefined(),
+  );
+
+  it('keeps the latest limit until an order is placed', () => {
+    const said = [{ role: 'user', content: 'under 300' }];
+    expect(currentLimit([...said, { role: 'user', content: 'a dosa' }], 'Done.')).toBe(300);
+    expect(currentLimit([...said, { role: 'assistant', content: 'Done. Total' }], 'Done.')).toBe(
+      undefined,
+    );
+  });
 });
 
 describe('consent flags', () => {

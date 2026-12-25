@@ -28,8 +28,10 @@ export function previewSummary(preview: Preview): string {
 export const askHighValue = (total: number): string =>
   `Just to be sure: this order is **${rupee(total)}**, which is above ₹2,000. Reply **yes** again to place it.`;
 
+export const ORDER_PLACED = 'Done, your order is placed.';
+
 export const orderPlaced = (order: Order): string =>
-  `Done, your order is placed. Total ${rupee(order.total)}, arriving in about ${order.eta_minutes} minutes. Order id: ${order.order_id}`;
+  `${ORDER_PLACED} Total ${rupee(order.total)}, arriving in about ${order.eta_minutes} minutes. Order id: ${order.order_id}`;
 
 export function askOverBudget(dish: string, details: Record<string, unknown>): string {
   const amounts =

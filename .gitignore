@@ -10,3 +10,5 @@ coverage/
 *.tsbuildinfo
 test-results/
 playwright-report/
+# Model-selection trial runs; final runs are committed.
+scripts/evaluation/results/pick-*/

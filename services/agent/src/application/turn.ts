@@ -11,6 +11,7 @@ import {
 } from 'ai';
 import { readReply } from '../domain/consent.ts';
 import { forModel, relevantHistory } from '../domain/history.ts';
+import { currentLimit } from '../domain/limit.ts';
 import {
   CODE_ONLY_TOOLS,
   modelSchema,
@@ -23,6 +24,8 @@ import type { Emit, ToolBox, ToolOutcome, TurnStore } from './ports.ts';
 const MAX_STEPS = 8;
 const SEARCH_RESULTS = 5;
 const MODEL_TIMEOUT_MS = 60_000;
+const NOTE_LENGTH = 300;
+const LIMITED_TOOLS: ToolName[] = ['search_restaurants', 'add_to_cart'];
 const MODEL_FAILED = 'I could not reach the language model just now. Please try again in a moment.';
 
 export interface TurnContext {
@@ -55,7 +58,8 @@ export async function runTurn(
   } else if (action) {
     await turn.finish(say.NOTHING_PENDING);
   } else {
-    await turn.converse([...relevantHistory(history), userMessage], usage);
+    const limit = currentLimit([...history, userMessage], say.ORDER_PLACED);
+    await turn.converse([...relevantHistory(history), userMessage], usage, limit);
   }
   return usage;
 }
@@ -169,7 +173,7 @@ function createTurn(context: TurnContext) {
       }
     },
 
-    async converse(messages: ModelMessage[], usage: ChatUsage) {
+    async converse(messages: ModelMessage[], usage: ChatUsage, limit: number | undefined) {
       if (!context.model) {
         return finish('Genie has no language model configured yet.');
       }
@@ -180,8 +184,15 @@ function createTurn(context: TurnContext) {
         if (gate.question) {
           return { error: 'WAIT_FOR_USER', message: 'The user has to answer a question first' };
         }
-        const args = withoutConsentFlags(tool, raw);
+        const { note, ...args } = withoutConsentFlags(tool, raw);
         if (tool === 'search_restaurants') args.limit ??= SEARCH_RESULTS;
+        // The user's own words outrank whatever the model passed, or forgot to pass.
+        if (limit !== undefined && LIMITED_TOOLS.includes(tool)) {
+          args.max_total = Math.min(
+            limit,
+            typeof args.max_total === 'number' ? args.max_total : limit,
+          );
+        }
         const outcome = await run(tool, args);
 
         if (!outcome.ok) {
@@ -198,7 +209,11 @@ function createTurn(context: TurnContext) {
         }
         if (tool === 'preview_order') {
           const preview = outcome.data as Preview;
-          gate.question = say.previewSummary(preview);
+          const summary = say.previewSummary(preview);
+          gate.question =
+            typeof note === 'string' && note.trim()
+              ? `${note.trim().slice(0, NOTE_LENGTH)}\n\n${summary}`
+              : summary;
           gate.ask = {
             kind: 'place',
             confirmationId: preview.confirmation_id,

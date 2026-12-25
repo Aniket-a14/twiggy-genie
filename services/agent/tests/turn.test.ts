@@ -153,6 +153,15 @@ describe('placing an order', () => {
     expect(JSON.stringify([test.events, test.saved])).not.toContain('secret-confirmation');
   });
 
+  it('shows the model note above the summary and keeps it from the tool', async () => {
+    const test = harness({ preview_order: () => ok(preview()) });
+    await test.send('check out', [
+      { tool: 'preview_order', args: { note: 'Spice House 7 is not listed.' } },
+    ]);
+    expect(test.said().indexOf('not listed')).toBeLessThan(test.said().indexOf('₹240'));
+    expect(test.calls[0]?.args).toEqual({});
+  });
+
   it('places it on a clear yes, without asking the model', async () => {
     const test = harness({
       preview_order: () => ok(preview()),
@@ -221,6 +230,14 @@ describe('budget and restaurant gates', () => {
     expect(test.modelCalls()).toBe(1);
     await test.send('yes');
     expect(test.calls.at(-1)?.args).toEqual({ dish_id: 'D0001', allow_over_budget: true });
+  });
+
+  it('applies a limit from chat that the model leaves out or raises', async () => {
+    const test = harness({});
+    await test.send('something under 300', [
+      { tool: 'add_to_cart', args: { dish_id: 'D0001', max_total: 900 } },
+    ]);
+    expect(test.calls[0]?.args).toMatchObject({ max_total: 300 });
   });
 
   it('asks before emptying a cart from another restaurant', async () => {

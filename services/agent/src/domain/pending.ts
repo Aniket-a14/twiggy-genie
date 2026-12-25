@@ -20,6 +20,17 @@ export function withoutConsentFlags(
   return Object.fromEntries(Object.entries(args).filter(([name]) => !blocked.includes(name)));
 }
 
+/** Arguments Genie reads itself and never sends to the tool. */
+const MODEL_ONLY: Record<string, Record<string, unknown>> = {
+  preview_order: {
+    note: {
+      type: 'string',
+      description:
+        'Shown to the user above the order summary. Say in one or two sentences why you picked this, and anything they asked for that you could not do. Do not repeat prices.',
+    },
+  },
+};
+
 /** The tool's input schema as the model sees it, without the consent flags. */
 export function modelSchema(tool: string, schema: Record<string, unknown>) {
   const properties = (schema.properties ?? {}) as Record<string, unknown>;
@@ -27,7 +38,7 @@ export function modelSchema(tool: string, schema: Record<string, unknown>) {
   const blocked = CONSENT_FLAGS[tool] ?? [];
   return {
     ...schema,
-    properties: withoutConsentFlags(tool, properties),
+    properties: { ...withoutConsentFlags(tool, properties), ...MODEL_ONLY[tool] },
     required: required.filter((name) => !blocked.includes(name)),
   };
 }

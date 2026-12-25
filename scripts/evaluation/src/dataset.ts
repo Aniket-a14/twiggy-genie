@@ -10,6 +10,7 @@ export interface Dish {
   jain_friendly: boolean;
   allergens: string[];
   price: number;
+  spice_level: number;
 }
 
 export interface Restaurant {
