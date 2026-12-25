@@ -1,0 +1,7 @@
+# Nothing secret or unneeded is ever uploaded from a local deploy.
+.env
+.env.*
+prompt.md
+data
+docs
+infra
