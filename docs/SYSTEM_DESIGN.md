@@ -69,6 +69,6 @@ AI SDK with the MCP tools; Gemini first, Groq or OpenRouter on failure. Step lim
 | Sun 27 | web, adversarial tests, evals, docs, final deployment |
 
 ## 10. Risks
-- About 11 containers may not fit a free-tier micro VM. AWS credits and instance size are unverified.
+- About 11 containers need more than a micro VM. Host region is ap-southeast-2; instance size is not yet chosen.
 - Free LLM limits may slow or block the 40-intent run.
 - The full service split is tight for this schedule. Cut order if late: UI polish, extra contract tests, all bonuses.

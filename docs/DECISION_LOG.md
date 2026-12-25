@@ -133,3 +133,9 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Account plan: FREE, ACTIVE, about 199.99 USD credits, expires 2027-06-09.
 - Blocker: an organization service control policy explicitly denies EC2 reads (tried ap-south-1 and us-east-1). Other services were not tested.
 - ARCH-008 stays selected but cannot be carried out until the policy allows EC2.
+
+## ARCH-008 note 2: full region sweep (2026-12-25, read-only and dry runs)
+- Supersedes the blocker in the note above: the policy allows ap-southeast-2 (Sydney). EC2, ECS, Lambda, RDS and Lightsail reads work there; 17 regions checked, EC2 denied in the other 16. No policy change is needed.
+- Sydney has a default VPC with public subnets; dry-run launches of m7i-flex.large, c7i-flex.large and t4g.small passed.
+- On-demand Linux, USD per hour: t4g.small 0.0212, c7i-flex.large 0.11072, m7i-flex.large 0.1197.
+- An existing Lightsail server (2 GB, running), is unrelated and must not be touched. It may draw on the same credits.
