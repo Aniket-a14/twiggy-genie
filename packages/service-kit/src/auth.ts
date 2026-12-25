@@ -6,7 +6,9 @@ const ALGORITHM = 'EdDSA';
 const ISSUER = 'twiggy-identity';
 const AUDIENCE = 'twiggy-internal';
 
-export type Principal = { kind: 'user'; userId: string } | { kind: 'service'; service: string };
+export type Principal =
+  /** `assistant`: the caller holds a token made for an outside assistant. */
+  { kind: 'user'; userId: string; assistant?: boolean } | { kind: 'service'; service: string };
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -19,7 +21,10 @@ const decodeKey = (value: string): string => Buffer.from(value, 'base64').toStri
 export async function createSigner(privateKeyBase64: string) {
   const key = await importPKCS8(decodeKey(privateKeyBase64), ALGORITHM);
   return (principal: Principal, ttlSeconds: number): Promise<string> =>
-    new SignJWT({ kind: principal.kind })
+    new SignJWT({
+      kind: principal.kind,
+      ...(principal.kind === 'user' && principal.assistant && { assistant: true }),
+    })
       .setProtectedHeader({ alg: ALGORITHM })
       .setIssuer(ISSUER)
       .setAudience(AUDIENCE)
@@ -42,7 +47,13 @@ export async function createVerifier(publicKeyBase64: string): Promise<Verifier>
         requiredClaims: ['sub', 'exp'],
       });
       const subject = payload.sub as string;
-      if (payload.kind === 'user') return { kind: 'user', userId: subject };
+      if (payload.kind === 'user') {
+        return {
+          kind: 'user',
+          userId: subject,
+          ...(payload.assistant === true && { assistant: true }),
+        };
+      }
       if (payload.kind === 'service') return { kind: 'service', service: subject };
     } catch {
       // Falls through: the reason is not useful to a caller.
@@ -63,6 +74,15 @@ export function currentUser(request: FastifyRequest): string {
     throw new AppError('UNAUTHENTICATED', 'A user is required');
   }
   return request.principal.userId;
+}
+
+export const isAssistant = (request: FastifyRequest): boolean =>
+  request.principal?.kind === 'user' && request.principal.assistant === true;
+
+/** For what only the user may do, never an assistant acting for them. */
+export function userThemselves(request: FastifyRequest): string {
+  if (isAssistant(request)) throw new AppError('FORBIDDEN', 'Only you can do this, on the website');
+  return currentUser(request);
 }
 
 /** Rejects user tokens on internal endpoints that act outside a user request. */

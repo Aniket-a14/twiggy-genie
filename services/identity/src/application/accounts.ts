@@ -29,10 +29,10 @@ export function createAccounts(database: Database) {
     return userId;
   }
 
-  async function issueToken(userId: string) {
+  async function issueToken(userId: string, scope: 'full' | 'assistant' = 'full') {
     const token = newToken();
     const expiresAt = new Date(Date.now() + TOKEN_LIFETIME_MS);
-    await database.insert(tokens).values({ tokenHash: hashToken(token), userId, expiresAt });
+    await database.insert(tokens).values({ tokenHash: hashToken(token), userId, expiresAt, scope });
     return { token, expires_at: expiresAt.toISOString() };
   }
 
@@ -74,10 +74,20 @@ export function createAccounts(database: Database) {
       return issueToken(user.id);
     },
 
-    /** The user behind a live token. */
-    async userForToken(token: string): Promise<string> {
+    /** A token for an outside assistant: MCP only, and its orders wait for the user. */
+    issueAssistantToken: (userId: string) => issueToken(userId, 'assistant'),
+
+    async revokeAssistantTokens(userId: string): Promise<void> {
+      await database
+        .update(tokens)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(tokens.userId, userId), eq(tokens.scope, 'assistant')));
+    },
+
+    /** The user behind a live token, and whether it is an assistant's. */
+    async userForToken(token: string): Promise<{ userId: string; assistant: boolean }> {
       const [found] = await database
-        .select({ userId: tokens.userId })
+        .select({ userId: tokens.userId, scope: tokens.scope })
         .from(tokens)
         .where(
           and(
@@ -87,7 +97,7 @@ export function createAccounts(database: Database) {
           ),
         );
       if (!found) throw new AppError('UNAUTHENTICATED', 'Invalid or expired token');
-      return found.userId;
+      return { userId: found.userId, assistant: found.scope === 'assistant' };
     },
 
     async revoke(token: string): Promise<void> {

@@ -15,6 +15,7 @@ import {
 } from '@/components/counter/paper-primitives';
 import { VegMark } from '@/components/genie/veg-mark';
 import { Header } from '@/components/header';
+import { Approvals } from '@/components/orders/approvals';
 import { Button } from '@/components/ui/button';
 import { api, message } from '@/lib/api';
 import { dishImage } from '@/lib/art';
@@ -361,6 +362,8 @@ export function OrdersClient() {
             </Link>
           </div>
         </div>
+
+        <Approvals />
 
         {error && (
           <p

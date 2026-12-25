@@ -46,5 +46,6 @@ export const tokens = pgTable('tokens', {
   userId: uuid('user_id').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  scope: text('scope').notNull().default('full'),
   createdAt: createdAt(),
 });

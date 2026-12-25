@@ -77,7 +77,11 @@ export const addressSchema = z.object({
 });
 export const addressListSchema = z.object({ addresses: z.array(addressSchema) });
 
-export const tokenExchangeRequestSchema = z.object({ token: z.string().min(1).max(200) });
+export const tokenExchangeRequestSchema = z.object({
+  token: z.string().min(1).max(200),
+  /** Only the MCP server says who it is, and only it accepts an assistant's token. */
+  audience: z.literal('mcp').optional(),
+});
 export const serviceTokenRequestSchema = z.object({
   service: z.string().max(40),
   secret: z.string().max(200),

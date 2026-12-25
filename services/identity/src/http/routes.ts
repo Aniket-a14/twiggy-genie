@@ -20,6 +20,7 @@ import {
   currentUser,
   type Principal,
   type Server,
+  userThemselves,
 } from '@twiggy/service-kit';
 import { z } from 'zod';
 import type { Accounts } from '../application/accounts.ts';
@@ -75,8 +76,12 @@ export function registerRoutes(
       schema: { body: tokenExchangeRequestSchema, response: { 200: internalTokenSchema } },
     },
     async (request) => {
-      const userId = await accounts.userForToken(request.body.token);
-      const jwt = await sign({ kind: 'user', userId }, INTERNAL_TTL_SECONDS);
+      const { token, audience } = request.body;
+      const { userId, assistant } = await accounts.userForToken(token);
+      if (assistant && audience !== 'mcp') {
+        throw new AppError('UNAUTHENTICATED', 'This token only works with the MCP server');
+      }
+      const jwt = await sign({ kind: 'user', userId, assistant }, INTERNAL_TTL_SECONDS);
       return { jwt, expires_in: INTERNAL_TTL_SECONDS };
     },
   );
@@ -95,6 +100,22 @@ export function registerRoutes(
       }
       const jwt = await sign({ kind: 'service', service }, INTERNAL_TTL_SECONDS);
       return { jwt, expires_in: INTERNAL_TTL_SECONDS };
+    },
+  );
+
+  app.post(
+    '/v1/profile/assistant-token',
+    { schema: { security: secured, response: { 201: sessionSchema } } },
+    async (request, reply) =>
+      reply.status(201).send(await accounts.issueAssistantToken(userThemselves(request))),
+  );
+
+  app.delete(
+    '/v1/profile/assistant-token',
+    { schema: { security: secured } },
+    async (request, reply) => {
+      await accounts.revokeAssistantTokens(userThemselves(request));
+      return reply.status(204).send();
     },
   );
 

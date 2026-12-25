@@ -14,6 +14,7 @@ import {
   TornEdge,
 } from '@/components/counter/paper-primitives';
 import { Header } from '@/components/header';
+import { ConnectAssistant } from '@/components/profile/connect-assistant';
 import { type FoodProfile, ProfileFields } from '@/components/profile-fields';
 import { Button } from '@/components/ui/button';
 import { Field, Input, inputClass } from '@/components/ui/field';
@@ -229,6 +230,8 @@ export function ProfileClient() {
             <p className="mt-4 font-mono text-xs text-ink/75">Loading account card…</p>
           )}
         </section>
+
+        <ConnectAssistant />
 
         {/* Two-column Ledger: Food Rules Form + Delivery Addresses & Past Chats */}
         <div className="grid items-start gap-6 lg:grid-cols-[1.1fr_0.9fr]">

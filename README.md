@@ -42,6 +42,7 @@ are open whenever it is tested. Order timing and token expiry use real time.
 - Group orders: share a link, friends add dishes under their own diet and allergies, you pay.
 - Suggestions for the time of day and the local weather, checked against what can be ordered.
 - The same eight actions for any MCP client.
+- Connect your own assistant from the profile page: its orders wait until you approve them on the website.
 
 ## Feature status
 
@@ -157,6 +158,12 @@ seven days. `diet` is `veg`, `jain`, `eggetarian` or `nonveg`. `allergens` and `
 Send the token to the MCP server as `Authorization: Bearer <token>`.
 
 ## Connect an MCP client
+
+**For your own account**, open Profile, then "Create a connection token". That token opens only the
+MCP server. It cannot reach your profile, the chat or the approval buttons, and `place_order` answers
+`APPROVAL_REQUIRED` until you approve the order on the Orders page. "Disconnect assistants" revokes
+it. An evaluation token or a login token is your full access and places orders without that step, so
+automated tests work as before.
 
 **Claude Code** (tested against the live server: search, preview, place, track, cancel and
 refusals):

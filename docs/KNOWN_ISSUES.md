@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-- An MCP client can call preview_order then place_order, or set the approval fields, without asking a human. The server cannot detect this.
+- A client holding an evaluation token or a login token can preview and place an order without asking a person; the server cannot detect this. Only the connection token made on the profile page makes orders wait for approval on the website.
 - Allergen tags come from the dataset and are identical for every dish of the same name; they are not kitchen-verified.
 - No tag exists for fish, sesame or mustard, so users declaring them cannot order.
 - Travel time uses straight-line distance at 20 km/h.

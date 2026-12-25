@@ -8,6 +8,8 @@ What protects the platform, and where. Threats and what is left open are in
 - Passwords: Argon2id (19 MiB, 2 passes). A login for an unknown email does the same work as for a
   known one.
 - External tokens: 32 random bytes, stored only as SHA-256, expire after 7 days, revoked by logout.
+- A connection token for an outside assistant works only at the MCP server: identity refuses to
+  exchange it for anyone else. Its orders need approval from a signed-in user, which it cannot give.
 - Internal tokens: EdDSA JWTs valid for 60 seconds with a fixed issuer and audience. A service takes
   the user id only from a verified JWT.
 - Service credentials: compared in constant time; internal endpoints accept only the named service.

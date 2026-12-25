@@ -4,6 +4,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  type Approval,
+  approvalSummarySchema,
   type CartSnapshot,
   cartSnapshotSchema,
   HIGH_VALUE_THRESHOLD_PAISE,
@@ -11,7 +13,7 @@ import {
   toPaise,
 } from '@twiggy/contracts';
 import { AppError, type CallContext, type Database, type ServiceClient } from '@twiggy/service-kit';
-import { and, eq, gt, lt, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   CONFIRMATION_LIFETIME_MS,
@@ -54,7 +56,12 @@ export function createCheckout({ database, cart, outbox: pending, publish }: Dep
     return { restaurant, eta, address };
   }
 
-  async function claim(userId: string, idHash: string, approveHighValue: boolean) {
+  async function claim(
+    userId: string,
+    idHash: string,
+    approveHighValue: boolean,
+    assistant: boolean,
+  ) {
     const [found] = await database
       .select()
       .from(confirmations)
@@ -75,6 +82,7 @@ export function createCheckout({ database, cart, outbox: pending, publish }: Dep
       throw new AppError('CONFIRMATION_EXPIRED', 'The confirmation expired. Preview again');
     }
     // Asked before claiming, so the user's approval can follow with the same id.
+    if (assistant && found.approval !== 'APPROVED') await askTheUser(idHash, found.approval);
     if (found.totalPaise > HIGH_VALUE_THRESHOLD_PAISE && !approveHighValue) {
       throw new AppError(
         'HIGH_VALUE_APPROVAL_REQUIRED',
@@ -108,7 +116,59 @@ export function createCheckout({ database, cart, outbox: pending, publish }: Dep
     return { token, confirmation: found };
   }
 
+  /** Puts the order in front of the user. Only they can answer, on the website. */
+  async function askTheUser(idHash: string, approval: string | null): Promise<never> {
+    if (approval === 'REJECTED') {
+      throw new AppError('CONFIRMATION_INVALID', 'The user turned this order down');
+    }
+    await database
+      .update(confirmations)
+      .set({ approval: 'REQUIRED' })
+      .where(and(eq(confirmations.idHash, idHash), isNull(confirmations.approval)));
+    throw new AppError(
+      'APPROVAL_REQUIRED',
+      'Waiting for the user to approve this on the Orders page of the Twiggy website. Ask them to, then call place_order again with the same confirmation id',
+    );
+  }
+
   return {
+    /** Orders waiting for the user's answer. */
+    async awaitingApproval(userId: string): Promise<Approval[]> {
+      const waiting = await database
+        .select()
+        .from(confirmations)
+        .where(
+          and(
+            eq(confirmations.userId, userId),
+            eq(confirmations.approval, 'REQUIRED'),
+            eq(confirmations.status, 'PENDING'),
+            gt(confirmations.expiresAt, sql`now()`),
+          ),
+        );
+      return waiting.map((found) => ({
+        ...approvalSummarySchema.parse(found.summary),
+        approval_id: found.idHash,
+        expires_at: found.expiresAt.toISOString(),
+      }));
+    },
+
+    async answer(userId: string, approvalId: string, approval: 'APPROVED' | 'REJECTED') {
+      const answered = await database
+        .update(confirmations)
+        .set({ approval })
+        .where(
+          and(
+            eq(confirmations.idHash, approvalId),
+            eq(confirmations.userId, userId),
+            eq(confirmations.approval, 'REQUIRED'),
+            gt(confirmations.expiresAt, sql`now()`),
+          ),
+        )
+        .returning({ idHash: confirmations.idHash });
+      if (answered.length === 0)
+        throw new AppError('NOT_FOUND', 'This request is no longer waiting');
+    },
+
     async preview(userId: string, context: CallContext): Promise<Preview> {
       // Otherwise a cart that was already ordered could still be there to order again.
       await pending.settle(userId);
@@ -129,6 +189,12 @@ export function createCheckout({ database, cart, outbox: pending, publish }: Dep
           totalPaise: toPaise(snapshot.total),
           status: 'PENDING',
           expiresAt,
+          summary: approvalSummarySchema.parse({
+            restaurant_name: restaurant.name,
+            items: snapshot.items,
+            total: snapshot.total,
+            delivery_address: address,
+          }),
         });
       });
       return {
@@ -153,10 +219,12 @@ export function createCheckout({ database, cart, outbox: pending, publish }: Dep
       confirmationId: string,
       approveHighValue: boolean,
       context: CallContext,
+      /** An outside assistant is asking, so the user has to approve first. */
+      assistant = false,
     ): Promise<string> {
       await pending.settle(userId);
       const idHash = hashConfirmationId(confirmationId);
-      const { token, confirmation } = await claim(userId, idHash, approveHighValue);
+      const { token, confirmation } = await claim(userId, idHash, approveHighValue, assistant);
       const orderId = randomUUID();
       try {
         // Freeze the cart at the previewed version, then check everything again.

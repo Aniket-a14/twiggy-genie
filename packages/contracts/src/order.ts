@@ -45,6 +45,21 @@ export const placeOrderRequestSchema = z.object({
     .describe('Only true after the user separately agreed to an order above 2,000 rupees'),
 });
 
+/** An order an outside assistant asked to place, waiting for the user's answer. */
+export const approvalSummarySchema = z.object({
+  restaurant_name: z.string(),
+  items: z.array(z.object({ name: z.string(), quantity: z.int(), line_total: rupees })),
+  total: rupees,
+  delivery_address: z.string(),
+});
+export const approvalIdSchema = z.string().regex(/^[0-9a-f]{64}$/);
+export const approvalSchema = approvalSummarySchema.extend({
+  approval_id: approvalIdSchema,
+  expires_at: z.iso.datetime(),
+});
+export type Approval = z.infer<typeof approvalSchema>;
+export const approvalListSchema = z.object({ approvals: z.array(approvalSchema) });
+
 export const orderIdSchema = z.uuid().describe('Order id from place_order');
 export const orderSchema = z.object({
   order_id: orderIdSchema,

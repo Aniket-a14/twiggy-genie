@@ -30,6 +30,10 @@ The user's diet, allergens, city and budget come from the account. No tool takes
 
 The server instructions tell a client to wait for the yes. The server cannot verify that it did.
 
+With a connection token made on the profile page, `place_order` answers `APPROVAL_REQUIRED` until the
+user approves the order on the website's Orders page. Call it again with the same `confirmation_id`,
+within the ten minutes it lasts. A rejected order answers `CONFIRMATION_INVALID`.
+
 ## Results and errors
 
 Success returns `structuredContent` matching the tool's output schema, plus the same JSON as text.

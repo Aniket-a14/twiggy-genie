@@ -12,16 +12,16 @@ Amounts are rupees with up to two decimals. Authenticated calls send `Authorizat
 { "code": "BUDGET_EXCEEDED", "message": "…", "details": {}, "request_id": "…" }
 ```
 
-| Status   | Codes                                                                                                                                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 400      | `VALIDATION_FAILED`, `UNKNOWN_CITY`                                                                                                                                                                                |
-| 401      | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`                                                                                                                                                                           |
-| 403      | `FORBIDDEN`                                                                                                                                                                                                        |
-| 404      | `NOT_FOUND` (also for another user's ids)                                                                                                                                                                          |
-| 409      | `EMAIL_TAKEN`, `DIFFERENT_RESTAURANT`, `CART_LOCKED`, `CART_CHANGED`, `CONFIRMATION_USED`, `ORDER_NOT_CANCELLABLE`, `INVALID_TRANSITION`, `CONVERSATION_BUSY`                                                      |
-| 422      | `ALLERGEN_CONFLICT`, `ALLERGEN_UNVERIFIABLE`, `DIET_CONFLICT`, `RESTAURANT_CLOSED`, `OUT_OF_CITY`, `BUDGET_EXCEEDED`, `CART_EMPTY`, `CONFIRMATION_INVALID`, `CONFIRMATION_EXPIRED`, `HIGH_VALUE_APPROVAL_REQUIRED` |
-| 429      | `RATE_LIMITED` (with `Retry-After`)                                                                                                                                                                                |
-| 500, 503 | `INTERNAL`, `UPSTREAM_UNAVAILABLE`                                                                                                                                                                                 |
+| Status   | Codes                                                                                                                                                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400      | `VALIDATION_FAILED`, `UNKNOWN_CITY`                                                                                                                                                                                                     |
+| 401      | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`                                                                                                                                                                                                |
+| 403      | `FORBIDDEN`                                                                                                                                                                                                                             |
+| 404      | `NOT_FOUND` (also for another user's ids)                                                                                                                                                                                               |
+| 409      | `EMAIL_TAKEN`, `DIFFERENT_RESTAURANT`, `CART_LOCKED`, `CART_CHANGED`, `CONFIRMATION_USED`, `ORDER_NOT_CANCELLABLE`, `INVALID_TRANSITION`, `CONVERSATION_BUSY`                                                                           |
+| 422      | `ALLERGEN_CONFLICT`, `ALLERGEN_UNVERIFIABLE`, `DIET_CONFLICT`, `RESTAURANT_CLOSED`, `OUT_OF_CITY`, `BUDGET_EXCEEDED`, `CART_EMPTY`, `CONFIRMATION_INVALID`, `APPROVAL_REQUIRED`, `CONFIRMATION_EXPIRED`, `HIGH_VALUE_APPROVAL_REQUIRED` |
+| 429      | `RATE_LIMITED` (with `Retry-After`)                                                                                                                                                                                                     |
+| 500, 503 | `INTERNAL`, `UPSTREAM_UNAVAILABLE`                                                                                                                                                                                                      |
 
 ## Rate limits, per client address per minute
 
@@ -52,6 +52,11 @@ Amounts are rupees with up to two decimals. Authenticated calls send `Authorizat
 | `GET /api/addresses`        |                                                                           |
 | `POST /api/addresses`       | `{label, line, city, latitude?, longitude?, is_default?}`                 |
 | `DELETE /api/addresses/:id` |                                                                           |
+
+| Method and path                       | Result                                                       |
+| ------------------------------------- | ------------------------------------------------------------ |
+| `POST /api/profile/assistant-token`   | `201 {token, expires_at}`: a token that works only at `/mcp` |
+| `DELETE /api/profile/assistant-token` | `204`; every connection token of the user stops working      |
 
 A new default address also becomes the ordering city. Unknown allergens are kept and block ordering.
 
@@ -93,14 +98,16 @@ when the cart is emptied or ordered.
 
 ## Orders
 
-| Method and path               | Body or result                                            |
-| ----------------------------- | --------------------------------------------------------- |
-| `POST /api/orders/preview`    | full summary and a `confirmation_id` valid for 10 minutes |
-| `POST /api/orders`            | `{confirmation_id, approve_high_value?}` → `201` order    |
-| `GET /api/orders`             | the latest 20 orders                                      |
-| `GET /api/orders/:id`         | one order with status history                             |
-| `POST /api/orders/:id/cancel` | before preparation only                                   |
-| `GET /api/orders/events`      | server-sent events for the user's status changes          |
+| Method and path                                       | Body or result                                            |
+| ----------------------------------------------------- | --------------------------------------------------------- |
+| `POST /api/orders/preview`                            | full summary and a `confirmation_id` valid for 10 minutes |
+| `POST /api/orders`                                    | `{confirmation_id, approve_high_value?}` → `201` order    |
+| `GET /api/orders`                                     | the latest 20 orders                                      |
+| `GET /api/orders/:id`                                 | one order with status history                             |
+| `POST /api/orders/:id/cancel`                         | before preparation only                                   |
+| `GET /api/orders/events`                              | server-sent events for the user's status changes          |
+| `GET /api/orders/approvals`                           | orders an outside assistant is waiting to place           |
+| `POST /api/orders/approvals/:id/approve` or `/reject` | `204`                                                     |
 
 ## Genie
 

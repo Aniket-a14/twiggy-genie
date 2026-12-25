@@ -21,7 +21,7 @@ Invented, foreign, reused, stale and changed-profile confirmation ids; twenty si
 allergen and diet additions by id; an unverifiable allergen; closed and out-of-city restaurants;
 over-budget approval and its withdrawal; internal endpoints from outside; restaurant descriptions not
 reaching a client; a model that tries to order or consent by itself; vague replies to a
-confirmation; an allergy mentioned only in chat.
+confirmation; an allergy mentioned only in chat; an assistant’s order waiting for approval, and its token refused everywhere but MCP.
 
 Genie's gate tests use a fake model, so they do not depend on how a real one behaves.
 

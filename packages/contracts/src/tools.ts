@@ -60,7 +60,7 @@ export const TOOLS = {
   place_order: {
     title: 'Place order',
     description:
-      'Place the previewed order. Call only after the user has explicitly agreed to the preview. Needs a valid confirmation_id; any cart change makes it invalid.',
+      'Place the previewed order. Call only after the user has explicitly agreed to the preview. Needs a valid confirmation_id; any cart change makes it invalid. APPROVAL_REQUIRED means the user must first approve it on the Orders page of the website; then call again with the same id.',
     input: placeOrderRequestSchema,
     output: orderSchema,
     readOnly: false,

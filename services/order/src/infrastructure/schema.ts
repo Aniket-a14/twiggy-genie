@@ -13,6 +13,8 @@ export const confirmations = pgTable('confirmations', {
   claimedUntil: time('claimed_until'),
   expiresAt: time('expires_at').notNull(),
   orderId: uuid('order_id'),
+  approval: text('approval'),
+  summary: jsonb('summary'),
 });
 
 export const orders = pgTable('orders', {

@@ -165,6 +165,10 @@ random, stored only as a hash, bound to one user and one exact cart and profile,
 create at most one order (`orders.confirmation_hash` is unique). Twenty simultaneous attempts create
 one order. Above ₹2,000, `place_order` refuses until called again with `approve_high_value`.
 
+An assistant connected with a token from the profile page cannot pass on a yes by itself:
+`place_order` is refused until the user approves that confirmation on the website. The token carries
+a scope that identity honours only for the MCP server, so it cannot call the approval endpoints.
+
 Failure before the order is written releases the lock and the claim. After it, the order stands and
 the outbox retries clearing the cart; the user's next preview waits for that first.
 

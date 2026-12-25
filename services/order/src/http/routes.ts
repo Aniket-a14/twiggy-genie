@@ -1,5 +1,7 @@
 import {
   advanceRequestSchema,
+  approvalIdSchema,
+  approvalListSchema,
   dueOrdersSchema,
   orderIdSchema,
   orderListSchema,
@@ -7,7 +9,14 @@ import {
   placeOrderRequestSchema,
   previewResponseSchema,
 } from '@twiggy/contracts';
-import { bearerFrom, currentUser, requireService, type Server } from '@twiggy/service-kit';
+import {
+  bearerFrom,
+  currentUser,
+  isAssistant,
+  requireService,
+  type Server,
+  userThemselves,
+} from '@twiggy/service-kit';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Checkout } from '../application/checkout.ts';
@@ -40,10 +49,31 @@ export function registerRoutes(
     async (request, reply) => {
       const userId = currentUser(request);
       const { confirmation_id: id, approve_high_value: approve } = request.body;
-      const orderId = await checkout.place(userId, id, approve, contextOf(request));
+      const context = contextOf(request);
+      const orderId = await checkout.place(userId, id, approve, context, isAssistant(request));
       return reply.status(201).send(await orders.get(userId, orderId));
     },
   );
+
+  app.get(
+    '/v1/orders/approvals',
+    { schema: { security, response: { 200: approvalListSchema } } },
+    async (request) => ({ approvals: await checkout.awaitingApproval(userThemselves(request)) }),
+  );
+
+  for (const [action, approval] of [
+    ['approve', 'APPROVED'],
+    ['reject', 'REJECTED'],
+  ] as const) {
+    app.post(
+      `/v1/orders/approvals/:id/${action}`,
+      { schema: { security, params: z.object({ id: approvalIdSchema }) } },
+      async (request, reply) => {
+        await checkout.answer(userThemselves(request), request.params.id, approval);
+        return reply.status(204).send();
+      },
+    );
+  }
 
   app.get(
     '/v1/orders',

@@ -48,7 +48,7 @@ export async function buildMcp(config: McpConfig) {
         token = bearerFrom(request.headers.authorization);
         ({ jwt } = await identity('/v1/internal/tokens/exchange', {
           method: 'POST',
-          body: { token },
+          body: { token, audience: 'mcp' },
           requestId: request.id,
           response: internalTokenSchema,
           idempotent: true,
