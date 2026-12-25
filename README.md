@@ -37,6 +37,7 @@ are open whenever it is tested. Order timing and token expiry use real time.
 - Simulated order progress: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`.
 - Genie: chat with streamed replies, visible tool calls and a live cart. It understands Hinglish.
 - Order progress appears in the chat while the order moves.
+- Genie remembers past orders: "get me my usual", "same as last time".
 - Order by voice and hear the reply, in browsers that support speech.
 - The same eight actions for any MCP client.
 
@@ -51,7 +52,7 @@ are open whenever it is tested. Order timing and token expiry use real time.
 | M5 Guardrails in code                                         | Done; an allergy only said in chat is read by fixed patterns          |
 | M6 Evaluation of the sample intents                           | Done; all 40                                                          |
 | G1 Streaming replies and tool trace                           | Done                                                                  |
-| G2 Preference memory from past orders                         | Not built                                                             |
+| G2 Preference memory from past orders                         | Done: Genie knows past orders and offers "your usual" from them       |
 | G3 Live order tracking in the chat                            | Done                                                                  |
 | Bonus: voice ordering                                         | Done with the browser's speech service; needs Chrome, Edge or Safari  |
 | Bonus: Hinglish                                               | Partly: understood and consented to, but replies are often in English |

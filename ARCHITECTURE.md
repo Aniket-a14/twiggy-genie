@@ -39,6 +39,7 @@ flowchart TB
     GW -->|/mcp| MCP[mcp]
     GW -->|/agent| AG[agent]
     AG -->|MCP over HTTP, user's token| MCP
+    AG -->|profile and past orders, read only| ID & ORD
     MCP --> CAT & CART & ORD
     CART -->|quote| CAT
     ORD -->|snapshot, lock, release, consume| CART
@@ -120,6 +121,8 @@ flowchart TB
 ```
 
 - The model is never offered `place_order`.
+- Genie acts only through the MCP tools. It reads the profile and past orders directly, so it can
+  offer "your usual"; adding it goes through the same checks as any other dish.
 - Flags that stand for consent (`allow_over_budget`, `replace_cart`, `approve_high_value`) are set
   only by code after a yes.
 - Order summaries and yes-or-no questions are written by code from tool results.

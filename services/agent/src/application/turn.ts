@@ -21,6 +21,7 @@ import {
 } from '../domain/grounding.ts';
 import { forModel, relevantHistory } from '../domain/history.ts';
 import { currentLimit } from '../domain/limit.ts';
+import { usualOrders } from '../domain/memory.ts';
 import {
   CODE_ONLY_TOOLS,
   modelSchema,
@@ -50,6 +51,8 @@ export interface TurnContext {
   log: (error: unknown, message: string) => void;
   /** Allergies and budget saved in the profile. */
   profile?: { allergens: readonly string[]; budget: number | null };
+  /** What the user ordered before, as the model was told it. */
+  pastOrders?: readonly Order[];
   /** Told whenever a sentence from the model is held back. */
   withheld?: (reason: Reason) => void;
 }
@@ -74,6 +77,7 @@ export async function runTurn(
   // Earlier replies count: what is kept of them was written by code or has passed the same check.
   for (const earlier of [...history, userMessage]) facts.learn(earlier.content);
   facts.learn(context.profile?.budget);
+  facts.learn(usualOrders(context.pastOrders ?? []));
   const turn = createTurn(context, allergies, facts);
 
   if (action === 'checkout') {
@@ -99,6 +103,8 @@ function createTurn(context: TurnContext, allergies: SaidAllergies, facts: Reply
   const removed = new Map<string, string>();
   let calls = 0;
   let spoken = false;
+  // A remembered dish may be added without a search, and still needs its name.
+  rememberNames(context.pastOrders ?? []);
 
   /** Runs one tool, showing it in the trace and keeping a record of it. */
   async function run(tool: ToolName, args: Record<string, unknown>): Promise<ToolOutcome> {

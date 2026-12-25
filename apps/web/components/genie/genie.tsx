@@ -16,6 +16,7 @@ import { useCart } from '@/lib/use-cart';
 import { useChat } from '@/lib/use-chat';
 import { type OrderUpdate, useOrderUpdates } from '@/lib/use-order-updates';
 import { useProfile } from '@/lib/use-profile';
+import { useUsual } from '@/lib/use-usual';
 import { useVoice } from '@/lib/use-voice';
 import { cn, rupee } from '@/lib/utils';
 
@@ -52,6 +53,7 @@ export function Genie({
   const end = useRef<HTMLDivElement>(null);
   const checkoutFired = useRef(false);
   const updates = useOrderUpdates(turns.length);
+  const usual = useUsual();
   // A spoken request gets a spoken answer, until the user types again.
   const spoken = useRef(false);
   const voice = useVoice(setDraft, (text) => {
@@ -425,19 +427,21 @@ export function Genie({
                       Try calling out an order:
                     </p>
                     <div className="divide-y divide-dashed divide-ink/30 border-y border-ink/35 bg-thermal/90">
-                      {SAMPLE_ORDERS.map((prompt) => (
-                        <button
-                          key={prompt}
-                          type="button"
-                          onClick={() => send(prompt)}
-                          className="group flex w-full cursor-pointer items-baseline justify-between gap-3 px-2.5 py-2.5 text-left transition-colors hover:bg-bill-yellow"
-                        >
-                          <span className="font-hand text-base leading-snug font-bold text-ballpoint group-hover:text-ink sm:text-lg">
-                            “{prompt}”
-                          </span>
-                          <span className="shrink-0 font-mono text-xs font-bold text-ink">→</span>
-                        </button>
-                      ))}
+                      {[...(usual ? [`Get me my usual from ${usual}`] : []), ...SAMPLE_ORDERS].map(
+                        (prompt) => (
+                          <button
+                            key={prompt}
+                            type="button"
+                            onClick={() => send(prompt)}
+                            className="group flex w-full cursor-pointer items-baseline justify-between gap-3 px-2.5 py-2.5 text-left transition-colors hover:bg-bill-yellow"
+                          >
+                            <span className="font-hand text-base leading-snug font-bold text-ballpoint group-hover:text-ink sm:text-lg">
+                              “{prompt}”
+                            </span>
+                            <span className="shrink-0 font-mono text-xs font-bold text-ink">→</span>
+                          </button>
+                        ),
+                      )}
                     </div>
                   </div>
                 </div>

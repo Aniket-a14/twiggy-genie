@@ -15,6 +15,7 @@ export interface AgentConfig extends BaseConfig, ModelConfig {
   DATABASE_URL: string;
   IDENTITY_URL: string;
   MCP_URL: string;
+  ORDER_URL: string;
   OPENING_HOURS_CLOCK?: string | undefined;
 }
 
@@ -40,6 +41,7 @@ export async function buildAgent(config: AgentConfig) {
   registerRoutes(app, {
     store,
     identity: createServiceClient('identity', config.IDENTITY_URL),
+    orders: createServiceClient('order', config.ORDER_URL),
     verify: await createVerifier(config.JWT_PUBLIC_KEY),
     model,
     mcpUrl: `${config.MCP_URL}/mcp`,

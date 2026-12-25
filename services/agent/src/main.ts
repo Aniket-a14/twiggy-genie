@@ -11,6 +11,7 @@ const config = loadConfig({
   DATABASE_URL: z.url(),
   IDENTITY_URL: z.url(),
   MCP_URL: z.url(),
+  ORDER_URL: z.url(),
   OPENING_HOURS_CLOCK: optional(z.string()),
   LLM_PROVIDER: optional(z.enum(PROVIDERS)),
   LLM_MODEL: optional(z.string()),

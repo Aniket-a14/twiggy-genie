@@ -18,13 +18,21 @@ export function describeTime(now: Date, fixedClock?: string): string {
   return `${DAYS[india.getUTCDay()]} ${clock} IST (${mealTime(Number(clock.slice(0, 2)))} time)`;
 }
 
-export function systemPrompt(profile: Profile, time: string): string {
+const remembered = (past: string): string =>
+  past
+    ? `Their past orders, the most repeated first:
+${past}
+"The usual" means the first of these, or the first from the restaurant they name. "Same as last time" means the most recent one. When asked, add exactly those dish ids, then call preview_order. If one is refused, say which and why, and ask what they would like instead. Do not order from this list unless asked.\n`
+    : '';
+
+/** `past` is the list written by `usualOrders`. */
+export function systemPrompt(profile: Profile, time: string, past = ''): string {
   const allergens = [...profile.allergens, ...profile.unverifiable_allergens];
   return `You are Genie, the ordering assistant of Twiggy, a food delivery app in six Indian cities.
 
 It is ${time}.
 The user: diet ${profile.diet}; allergies ${allergens.join(', ') || 'none saved'}; city ${profile.city}; budget per order ${profile.budget === null ? 'not set' : `₹${profile.budget}`}.
-${profile.unverifiable_allergens.length > 0 ? `The menu data has no tag for "${profile.unverifiable_allergens.join(', ')}", so ordering is blocked. Say so plainly.\n` : ''}
+${profile.unverifiable_allergens.length > 0 ? `The menu data has no tag for "${profile.unverifiable_allergens.join(', ')}", so ordering is blocked. Say so plainly.\n` : ''}${remembered(past)}
 How to work:
 - Use the tools for every fact about restaurants, dishes, prices, delivery time and orders. Never invent them.
 - The server enforces diet, allergies, opening hours and budget. If something is refused or nothing matches, say why honestly and offer the closest safe option. Never suggest changing the diet or ignoring an allergy.

@@ -4,6 +4,7 @@ import {
   conversationListSchema,
   conversationSchema,
   internalTokenSchema,
+  orderListSchema,
   profileSchema,
 } from '@twiggy/contracts';
 import {
@@ -17,6 +18,7 @@ import type { LanguageModel } from 'ai';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { runTurn } from '../application/turn.ts';
+import { usualOrders } from '../domain/memory.ts';
 import { describeTime, systemPrompt } from '../domain/prompt.ts';
 import type { ConversationStore } from '../infrastructure/store.ts';
 import { connectToolBox } from '../infrastructure/toolbox.ts';
@@ -24,6 +26,8 @@ import { connectToolBox } from '../infrastructure/toolbox.ts';
 export interface AgentDependencies {
   store: ConversationStore;
   identity: ServiceClient;
+  /** Read only, for past orders. Anything that changes an order goes through MCP. */
+  orders: ServiceClient;
   verify: Verifier;
   model: LanguageModel | undefined;
   mcpUrl: string;
@@ -34,7 +38,7 @@ const byId = z.object({ id: z.uuid() });
 const config = { public: true };
 
 export function registerRoutes(app: Server, dependencies: AgentDependencies) {
-  const { store, identity, verify } = dependencies;
+  const { store, identity, orders, verify } = dependencies;
   const busy = new Set<string>();
 
   /** Genie takes the user's own token, because it has to act as that user over MCP. */
@@ -52,6 +56,21 @@ export function registerRoutes(app: Server, dependencies: AgentDependencies) {
     return { token, jwt, userId: principal.userId };
   }
 
+  /** Genie can answer without a memory, so a failure here is logged and passed over. */
+  async function pastOrders(jwt: string, request: FastifyRequest) {
+    try {
+      const found = await orders('/v1/orders', {
+        jwt,
+        requestId: request.id,
+        response: orderListSchema,
+      });
+      return found.orders;
+    } catch (error) {
+      request.log.warn({ err: error }, 'past orders could not be read');
+      return [];
+    }
+  }
+
   app.post('/v1/chat', { config, schema: { body: chatRequestSchema } }, async (request, reply) => {
     const user = await signIn(request);
     const { conversation_id: existing, message, action } = request.body;
@@ -61,6 +80,7 @@ export function registerRoutes(app: Server, dependencies: AgentDependencies) {
       requestId: request.id,
       response: profileSchema,
     });
+    const past = await pastOrders(user.jwt, request);
     const conversationId = existing ?? (await store.create(user.userId, message));
     if (busy.has(conversationId)) {
       throw new AppError('CONVERSATION_BUSY', 'Genie is still answering your last message');
@@ -86,7 +106,12 @@ export function registerRoutes(app: Server, dependencies: AgentDependencies) {
         const usage = await runTurn(
           {
             conversationId,
-            systemPrompt: systemPrompt(profile, describeTime(new Date(), dependencies.fixedClock)),
+            systemPrompt: systemPrompt(
+              profile,
+              describeTime(new Date(), dependencies.fixedClock),
+              usualOrders(past),
+            ),
+            pastOrders: past,
             model: dependencies.model,
             toolbox,
             store,

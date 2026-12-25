@@ -52,6 +52,8 @@ test('sign up, fill the cart, confirm with Genie and see the order', async ({ pa
   await page.getByRole('link', { name: 'New chat' }).click();
   await expect(page.getByRole('heading', { name: 'Bolo, kya khaoge?' })).toBeVisible();
   await expect(page.getByText(/your order is placed/)).toHaveCount(0);
+  // The order just placed is remembered and offered again.
+  await expect(page.getByRole('button', { name: /Get me my usual from/ })).toBeVisible();
 
   await page.getByRole('link', { name: 'Orders', exact: true }).click();
   // Wait for the page itself: the same amount is shown several times in the chat.

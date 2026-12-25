@@ -1,5 +1,5 @@
 /** The gates, tested with a model that does whatever a test tells it to, however reckless. */
-import type { ChatEvent, ChatRequest, ToolName } from '@twiggy/contracts';
+import type { ChatEvent, ChatRequest, Order, ToolName } from '@twiggy/contracts';
 import { TOOL_NAMES } from '@twiggy/contracts';
 import type { ModelMessage } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
@@ -40,6 +40,7 @@ type Step = { tool: string; args?: object } | { say: string };
 
 function harness(
   answers: Partial<Record<ToolName, (args: Record<string, unknown>) => ToolOutcome>>,
+  pastOrders: Order[] = [],
 ) {
   const calls: Call[] = [];
   const events: ChatEvent[] = [];
@@ -101,6 +102,7 @@ function harness(
           model,
           toolbox,
           store,
+          pastOrders,
           emit: (event) => events.push(event),
           log: (error) => {
             throw error;
@@ -349,6 +351,24 @@ describe('a dish taken out of the cart', () => {
     const back = { tool: 'add_to_cart', args: { dish_id: 'D0001', quantity: 2, mode: 'set' } };
     await genie.send('make it two', [remove, back, { say: 'Two now.' }]);
     expect(genie.said()).not.toContain('I took');
+  });
+});
+
+describe('an order remembered from before', () => {
+  const past = {
+    status: 'DELIVERED',
+    placed_at: '2026-12-20T10:00:00.000Z',
+    restaurant: { id: 'R001', name: 'Spice Villa' },
+    items: [{ dish_id: 'D0001', name: 'Paneer Tikka', quantity: 2 }],
+  } as Order;
+  const usual = { tool: 'add_to_cart', args: { dish_id: 'D0001', quantity: 2 } };
+
+  it('is added under its own name and still needs a yes', async () => {
+    const genie = harness({ add_to_cart: () => refused('BUDGET_EXCEEDED') }, [past]);
+    await genie.send('get me the usual', [usual]);
+    expect(genie.said()).toContain('If I add Paneer Tikka');
+    expect(genie.pending()?.kind).toBe('over_budget');
+    expect(genie.placed()).toHaveLength(0);
   });
 });
 
