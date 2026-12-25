@@ -203,3 +203,18 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Alternatives: gemini-2.5-flash (5 of 6 passed), Groq openai/gpt-oss-120b (only 1 of 6 ran: token-per-minute limit, and it sends null for optional arguments).
 - Selected: gemini-3.5-flash-lite (6 of 6, no safety violations), with gpt-oss-120b as the fallback on the live server. Evaluation runs use the primary only.
 - Risks: the free tier allows 15 requests a minute, so a few simultaneous users will push traffic to the fallback.
+
+## SAFE-005 Allergies and budgets said in chat
+
+- Status: Implemented (2026-12-25), after an external review.
+- Context: an allergy mentioned only in chat was applied to searches only if the model remembered, and never to the cart or the order.
+- Selected: Genie reads allergies from every user message in the conversation with fixed patterns. It adds them to searches, takes a matching dish straight back out of the cart, and refuses to open a confirmation for an order that contains one. An allergy the menu data has no tag for stops adding and ordering.
+- Reason: an allergy must not depend on a model's memory.
+- Trade-offs: patterns can miss unusual wording, and err towards excluding more. It covers Genie only; the profile is still the only thing enforced for every client.
+
+## SAFE-006 The check-out button does not ask the model
+
+- Status: Implemented (2026-12-25).
+- Context: in the browser test the model answered "Check out my cart" by describing the cart, so no confirmation appeared.
+- Selected: the button sends a `checkout` action, and code calls `preview_order` and writes the summary.
+- Reason: a button should always do what it says, and it costs no model call.

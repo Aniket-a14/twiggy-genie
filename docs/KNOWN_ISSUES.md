@@ -6,7 +6,8 @@
 - Travel time uses straight-line distance at 20 km/h.
 - The simulator runs much faster than the ETA shown.
 - Genie accepts a narrow set of yes and no phrases; anything else is treated as a new request.
-- An allergy mentioned only in chat narrows searches if the model applies it, but is not enforced on the cart. Saving it in the profile is what enforces it.
+- Genie reads allergies mentioned in a conversation with fixed patterns, so unusual wording can be missed, and a new conversation or another MCP client does not know them. Saving an allergy in the profile is what always enforces it.
+- If the cart service is unreachable for more than 30 seconds after an order, dishes added meanwhile join the ordered ones in the cart. The next preview shows all of them before anything is placed.
 - Genie handles one message per conversation at a time, tracked in memory, so it assumes a single agent instance.
 - Rate limits are counted per network address. Requests through the web app reach the server from Vercel's addresses, so web users share them (for example 20 sign-ins or sign-ups and 60 chat messages a minute per address).
 - Each server release restarts everything, including the database, and takes the service down for about a minute.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { saidAllergies } from '../src/domain/allergies.ts';
 import { readReply } from '../src/domain/consent.ts';
 import { relevantHistory } from '../src/domain/history.ts';
 import { currentLimit, readLimit } from '../src/domain/limit.ts';
@@ -15,6 +16,8 @@ describe('reading a yes or no', () => {
     'place the order',
     'haan',
     'haan ji',
+    'ha ji',
+    'ha kar do',
     'theek hai, order kar do',
     'हाँ',
   ])('takes %j as yes', (message) => expect(readReply(message)).toBe('yes'));
@@ -27,6 +30,8 @@ describe('reading a yes or no', () => {
   it.each([
     'ok',
     'okay thanks',
+    'ha',
+    'ha ha',
     'yes, but make it two',
     'yes?',
     'no, go ahead',
@@ -46,11 +51,31 @@ describe('a spending limit stated in chat', () => {
     ['dinner below ₹1,500 please', 1500],
     ['my budget is Rs. 450', 450],
     ['300 ke andar kuch teekha', 300],
+    ['under 300, actually make it under 500', 500],
+    ['budget is 300, actually make it 500', 500],
+    ['under ₹50', 50],
+    ['forget the limit, keep it under 700', 700],
   ])('reads %j', (message, limit) => expect(readLimit(message)).toBe(limit));
 
-  it.each(['within 30 minutes', 'order 10 paneer biryanis', 'under 45 mins', 'order from R007'])(
-    'finds none in %j',
-    (message) => expect(readLimit(message)).toBeUndefined(),
+  it.each([
+    'within 30 minutes',
+    'order 10 paneer biryanis',
+    'under 45 mins',
+    'order from R007',
+    'order up to 10 samosas',
+    'delivery under 30m',
+    'make it 2',
+  ])('finds none in %j', (message) => expect(readLimit(message)).toBeUndefined());
+
+  it.each(['forget the 300 limit, show me everything', 'no budget limit today', 'any price'])(
+    'lifts an earlier limit after %j',
+    (message) => {
+      const said = [
+        { role: 'user', content: 'under 300' },
+        { role: 'user', content: message },
+      ];
+      expect(currentLimit(said, 'Done.')).toBeUndefined();
+    },
   );
 
   it('keeps the latest limit until an order is placed', () => {
@@ -59,6 +84,47 @@ describe('a spending limit stated in chat', () => {
     expect(currentLimit([...said, { role: 'assistant', content: 'Done. Total' }], 'Done.')).toBe(
       undefined,
     );
+  });
+});
+
+describe('allergies mentioned in chat', () => {
+  const said = (content: string) => saidAllergies([{ role: 'user', content }]);
+
+  it.each([
+    ['I am allergic to dairy today, order me dinner', ['dairy']],
+    ["I'm allergic to peanuts and eggs", ['egg', 'peanut']],
+    ['allergic to nuts', ['peanut', 'tree_nut']],
+    ['I have a paneer allergy', ['dairy']],
+    ['lactose intolerant here', ['dairy']],
+    ['a vegetarian dinner without dairy under 350', ['dairy']],
+    ['something with no peanuts or soy', ['peanut', 'soy']],
+    ['gluten-free lunch please', ['gluten']],
+    ['mujhe peanut se allergy hai', ['peanut']],
+    ['mujhe doodh se allergy hai', ['dairy']],
+  ])('reads %j', (message, known) => expect(said(message).known).toEqual(known));
+
+  it.each([
+    ['I am allergic to sesame', ['sesame']],
+    ['I have a fish allergy', ['fish']],
+    ['allergic to kiwi', ['kiwi']],
+  ])('cannot verify what %j names', (message, unverifiable) =>
+    expect(said(message).unverifiable).toEqual(unverifiable),
+  );
+
+  it.each([
+    'order me dinner',
+    'no problem, go ahead',
+    'I am not allergic to peanuts',
+    'no cheese on it please',
+    'is delivery free?',
+    'I get a seasonal allergy',
+    'no, nuts are fine',
+  ])('finds none in %j', (message) =>
+    expect(said(message)).toEqual({ known: [], unverifiable: [] }),
+  );
+
+  it('takes the next words as part of the sentence, not the list', () => {
+    expect(said('allergic to peanuts, get me something with paneer').known).toEqual(['peanut']);
   });
 });
 

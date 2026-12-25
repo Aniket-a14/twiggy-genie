@@ -22,7 +22,9 @@ const YES = [
   'haan',
   'haanji',
   'han',
-  'ha',
+  // A bare "ha" is left out: it is as likely to be a laugh as a yes.
+  'ha ji',
+  'ha kar do',
   'theek hai',
   'thik hai',
   'kar do',

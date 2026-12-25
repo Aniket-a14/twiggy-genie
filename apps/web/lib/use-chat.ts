@@ -1,6 +1,12 @@
 'use client';
 
-import type { ChatEvent, Conversation, PendingKind, ToolName } from '@twiggy/contracts';
+import type {
+  ChatEvent,
+  ChatRequest,
+  Conversation,
+  PendingKind,
+  ToolName,
+} from '@twiggy/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, message as describe } from '@/lib/api';
 
@@ -77,7 +83,7 @@ export function useChat(initialId: string | undefined, onCartMayHaveChanged: () 
   }, [initialId]);
 
   const send = useCallback(
-    async (text: string, action?: 'confirm' | 'decline') => {
+    async (text: string, action?: ChatRequest['action']) => {
       if (sending.current || !text.trim()) return;
       sending.current = true;
       setBusy(true);

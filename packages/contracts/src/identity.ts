@@ -5,7 +5,7 @@ import { allergenSchema, citySchema, dietSchema } from './vocabulary.ts';
 /** Free text on purpose: values are normalised, and unknown ones are kept so ordering can be blocked. */
 const allergenInput = z.array(z.string().max(40)).max(20);
 const cityInput = z.string().min(1).max(60);
-const budgetInput = z.number().positive().max(1_000_000);
+const budgetInput = z.number().min(1).max(1_000_000);
 
 export const evalTokenRequestSchema = z.object({
   diet: dietSchema,

@@ -36,22 +36,69 @@ function build(config: ModelConfig, provider?: Provider, modelId?: string): Mode
   return apiKey ? createOpenRouter({ apiKey })(modelId) : undefined;
 }
 
+/** How long the first model may stay silent before the second one is asked. */
+const FIRST_OUTPUT_MS = 20_000;
+/** Once one of these has been passed on, switching models would repeat or contradict it. */
+const OUTPUT = new Set(['text-delta', 'tool-input-start', 'tool-call', 'finish']);
+
+type StreamResult = Awaited<ReturnType<Model['doStream']>>;
+type Part = StreamResult['stream'] extends ReadableStream<infer P> ? P : never;
+
+/** The parts already read, followed by the rest of the stream. */
+function replay(held: Part[], reader: ReadableStreamDefaultReader<Part>): ReadableStream<Part> {
+  return new ReadableStream<Part>({
+    async pull(controller) {
+      const next = held.shift();
+      if (next) return controller.enqueue(next);
+      const { done, value } = await reader.read();
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+}
+
 export function withFallback(
   primary: Model,
   fallback: Model,
   onFallback: (error: unknown) => void,
+  firstOutputMs = FIRST_OUTPUT_MS,
 ): Model {
   return wrapLanguageModel({
     model: primary,
     middleware: {
       specificationVersion: 'v4',
-      async wrapStream({ doStream, params }) {
+      async wrapStream({ model, params }) {
+        const slow = new AbortController();
+        const timer = setTimeout(
+          () => slow.abort(new Error('The model took too long to answer')),
+          firstOutputMs,
+        );
+        const abortSignal = params.abortSignal
+          ? AbortSignal.any([params.abortSignal, slow.signal])
+          : slow.signal;
+        const gaveUp = new Promise<never>((_resolve, reject) => {
+          abortSignal.addEventListener('abort', () => reject(abortSignal.reason), { once: true });
+        });
+        gaveUp.catch(() => undefined);
         try {
-          return await doStream();
+          const result = await Promise.race([model.doStream({ ...params, abortSignal }), gaveUp]);
+          const reader = result.stream.getReader();
+          const held: Part[] = [];
+          for (;;) {
+            const { done, value } = await Promise.race([reader.read(), gaveUp]);
+            if (done) break;
+            if (value.type === 'error') throw value.error;
+            held.push(value);
+            if (OUTPUT.has(value.type)) break;
+          }
+          return { ...result, stream: replay(held, reader) };
         } catch (error) {
           if (params.abortSignal?.aborted) throw error;
           onFallback(error);
           return fallback.doStream(params);
+        } finally {
+          clearTimeout(timer);
         }
       },
     },

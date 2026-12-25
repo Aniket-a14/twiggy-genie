@@ -8,6 +8,7 @@ const carts = pgTable('carts', {
   restaurantId: text('restaurant_id'),
   requestLimitPaise: integer('request_limit_paise'),
   approvedTotalPaise: integer('approved_total_paise'),
+  approvedLimitPaise: integer('approved_limit_paise'),
   lockedBy: uuid('locked_by'),
   lockedUntil: timestamp('locked_until', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -30,6 +31,8 @@ export interface StoredCart {
   restaurantId: string | null;
   requestLimitPaise: number | null;
   approvedTotalPaise: number | null;
+  /** The limit in force when that approval was given. */
+  approvedLimitPaise: number | null;
   lockedBy: string | null;
   lockedUntil: Date | null;
   lines: CartLine[];
@@ -37,7 +40,7 @@ export interface StoredCart {
 
 export type CartChange = Pick<
   StoredCart,
-  'restaurantId' | 'requestLimitPaise' | 'approvedTotalPaise' | 'lines'
+  'restaurantId' | 'requestLimitPaise' | 'approvedTotalPaise' | 'approvedLimitPaise' | 'lines'
 >;
 
 const LOCK_SECONDS = 30;
@@ -62,6 +65,7 @@ export function createCartStore(database: Database) {
       restaurantId: cart?.restaurantId ?? null,
       requestLimitPaise: cart?.requestLimitPaise ?? null,
       approvedTotalPaise: cart?.approvedTotalPaise ?? null,
+      approvedLimitPaise: cart?.approvedLimitPaise ?? null,
       lockedBy: cart?.lockedBy ?? null,
       lockedUntil: cart?.lockedUntil ?? null,
       lines,
@@ -79,6 +83,7 @@ export function createCartStore(database: Database) {
           restaurantId: change.restaurantId,
           requestLimitPaise: change.requestLimitPaise,
           approvedTotalPaise: change.approvedTotalPaise,
+          approvedLimitPaise: change.approvedLimitPaise,
           lockedBy: null,
           lockedUntil: null,
           updatedAt: new Date(),
@@ -142,6 +147,7 @@ export function createCartStore(database: Database) {
             restaurantId: null,
             requestLimitPaise: null,
             approvedTotalPaise: null,
+            approvedLimitPaise: null,
             lockedBy: null,
             lockedUntil: null,
             updatedAt: new Date(),

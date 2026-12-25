@@ -18,9 +18,23 @@ export function spendingLimit(
   return limits.length ? Math.min(...limits) : null;
 }
 
-export function overBudget(total: number, limit: number | null, approved: number | null) {
+/** What the user agreed to when they went over budget, and the budget they had then. */
+export interface Approval {
+  approvedTotalPaise: number | null;
+  approvedLimitPaise: number | null;
+}
+
+export function overBudget(total: number, limit: number | null, approval: Approval) {
   const totalPaise = toPaise(total);
-  return limit !== null && totalPaise > limit && !(approved !== null && totalPaise <= approved);
+  if (limit === null || totalPaise <= limit) return false;
+  const { approvedTotalPaise, approvedLimitPaise } = approval;
+  const stillStands =
+    approvedTotalPaise !== null &&
+    totalPaise <= approvedTotalPaise &&
+    // A lower limit set since then was never part of what they agreed to.
+    approvedLimitPaise !== null &&
+    limit >= approvedLimitPaise;
+  return !stillStands;
 }
 
 export function budgetReason(total: number, limitPaise: number): BlockReason {
@@ -51,7 +65,7 @@ export function emptyCart(version: number, profileVersion: number): CartSnapshot
 export function cartView(stored: StoredCart, quote: Quote): CartSnapshot {
   const limit = spendingLimit(quote.profile.budget, stored.requestLimitPaise);
   const problems = [...quote.blocked_by, ...quote.items.flatMap((item) => item.blocked_by)];
-  if (limit !== null && overBudget(quote.total, limit, stored.approvedTotalPaise)) {
+  if (limit !== null && overBudget(quote.total, limit, stored)) {
     problems.push(budgetReason(quote.total, limit));
   }
   return {

@@ -50,7 +50,7 @@ export function Genie({ conversationId }: { conversationId: string | undefined }
       onClear={clear}
       onCheckout={() => {
         setCartOpen(false);
-        send('Check out my cart');
+        send('Check out my cart', 'checkout');
       }}
     />
   );

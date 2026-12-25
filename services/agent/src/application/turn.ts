@@ -9,6 +9,7 @@ import {
   streamText,
   type ToolSet,
 } from 'ai';
+import { type SaidAllergies, saidAllergies } from '../domain/allergies.ts';
 import { readReply } from '../domain/consent.ts';
 import { forModel, relevantHistory } from '../domain/history.ts';
 import { currentLimit } from '../domain/limit.ts';
@@ -27,6 +28,7 @@ const SEARCH_RESULTS = 5;
 const MODEL_TIMEOUT_MS = 60_000;
 const NOTE_LENGTH = 300;
 const LIMITED_TOOLS: ToolName[] = ['search_restaurants', 'add_to_cart'];
+const FILTERED_TOOLS: ToolName[] = ['search_restaurants', 'get_menu'];
 const MODEL_FAILED = 'I could not reach the language model just now. Please try again in a moment.';
 
 export interface TurnContext {
@@ -52,9 +54,12 @@ export async function runTurn(
   await store.append(conversationId, [userMessage]);
 
   const reply = action === 'confirm' ? 'yes' : action === 'decline' ? 'no' : readReply(message);
-  const turn = createTurn(context);
+  const turn = createTurn(context, saidAllergies([...history, userMessage]));
 
-  if (pending && reply !== 'other') {
+  if (action === 'checkout') {
+    // A button press needs no model: the preview is what lets the user confirm.
+    await turn.checkout();
+  } else if (pending && reply !== 'other') {
     await turn.answer(pending, reply);
   } else if (action) {
     await turn.finish(say.NOTHING_PENDING);
@@ -65,7 +70,7 @@ export async function runTurn(
   return usage;
 }
 
-function createTurn(context: TurnContext) {
+function createTurn(context: TurnContext, allergies: SaidAllergies) {
   const { conversationId, store, emit, toolbox } = context;
   const dishNames = new Map<string, string>();
   let calls = 0;
@@ -135,8 +140,43 @@ function createTurn(context: TurnContext) {
     return finish(`I have not placed the order. ${outcome.message}. Shall I check out again?`);
   }
 
-  async function add(args: Record<string, unknown>) {
+  const dishName = (args: Record<string, unknown>): string =>
+    dishNames.get(String(args.dish_id)) ?? 'that dish';
+
+  /** The first dish holding something the user told Genie to avoid. */
+  function forbidden(items: Pick<Cart['items'][number], 'dish_id' | 'name' | 'allergens'>[]) {
+    for (const item of items) {
+      const found = item.allergens.filter((allergen) => allergies.known.includes(allergen));
+      if (found.length > 0) return { item, found };
+    }
+    return undefined;
+  }
+
+  /** Every add goes through here, so what the user said in chat is checked on each one. */
+  async function addChecked(args: Record<string, unknown>) {
+    if (allergies.unverifiable.length > 0 && args.quantity !== 0) {
+      return {
+        refusal: cannotAdd('ALLERGEN_UNVERIFIABLE', say.cannotCheck(allergies.unverifiable)),
+      };
+    }
     const outcome = await run('add_to_cart', args);
+    if (!outcome.ok || args.quantity === 0) return { outcome };
+    const added = (outcome.data as Cart).items.find(
+      (item) => item.dish_id === args.dish_id && forbidden([item]),
+    );
+    const clash = added && forbidden([added]);
+    if (!clash) return { outcome };
+    await run('add_to_cart', { dish_id: added.dish_id, quantity: 0, mode: 'set' });
+    return {
+      refusal: cannotAdd('ALLERGEN_CONFLICT', say.allergyRemoved(added.name, clash.found)),
+    };
+  }
+
+  const cannotAdd = (code: string, message: string) => ({ code, message });
+
+  async function add(args: Record<string, unknown>) {
+    const { outcome, refusal } = await addChecked(args);
+    if (!outcome) return finish(refusal.message);
     if (outcome.ok) return finish(say.cartUpdated(outcome.data as Cart));
     if (outcome.code === 'BUDGET_EXCEEDED') {
       const question = say.askOverBudget(dishName(args), outcome.details);
@@ -145,11 +185,38 @@ function createTurn(context: TurnContext) {
     return finish(`I could not add it. ${outcome.message}`);
   }
 
-  const dishName = (args: Record<string, unknown>): string =>
-    dishNames.get(String(args.dish_id)) ?? 'that dish';
+  /** Turns a preview into the question to ask, or the reason not to ask it. */
+  function confirmation(preview: Preview, note?: unknown): { question: string; ask?: Pending } {
+    if (allergies.unverifiable.length > 0) {
+      return { question: say.cannotCheck(allergies.unverifiable) };
+    }
+    const clash = forbidden(preview.items);
+    if (clash) return { question: say.allergyStop(clash.item.name, clash.found) };
+    const summary = say.previewSummary(preview);
+    return {
+      question:
+        typeof note === 'string' && note.trim()
+          ? `${note.trim().slice(0, NOTE_LENGTH)}\n\n${summary}`
+          : summary,
+      ask: {
+        kind: 'place',
+        confirmationId: preview.confirmation_id,
+        total: preview.total,
+        highValue: preview.requires_high_value_approval,
+      },
+    };
+  }
 
   return {
     finish,
+
+    /** The check-out button: a preview, without asking a model. */
+    async checkout() {
+      const outcome = await run('preview_order', {});
+      if (!outcome.ok) return finish(say.cannotCheckOut(outcome.message));
+      const { question, ask } = confirmation(outcome.data as Preview);
+      return finish(question, ask);
+    },
 
     /** The user said yes or no to a question code asked. No model is involved. */
     async answer(pending: Pending, reply: 'yes' | 'no') {
@@ -194,7 +261,20 @@ function createTurn(context: TurnContext) {
             typeof args.max_total === 'number' ? args.max_total : limit,
           );
         }
-        const outcome = await run(tool, args);
+        if (allergies.known.length > 0 && FILTERED_TOOLS.includes(tool)) {
+          const asked = Array.isArray(args.exclude_allergens) ? args.exclude_allergens : [];
+          args.exclude_allergens = [...new Set([...asked, ...allergies.known])];
+        }
+        let outcome: ToolOutcome;
+        if (tool === 'add_to_cart') {
+          const checked = await addChecked(args);
+          if (!checked.outcome) {
+            return { error: checked.refusal.code, message: checked.refusal.message };
+          }
+          outcome = checked.outcome;
+        } else {
+          outcome = await run(tool, args);
+        }
 
         if (!outcome.ok) {
           if (tool === 'add_to_cart' && outcome.code === 'BUDGET_EXCEEDED') {
@@ -209,18 +289,7 @@ function createTurn(context: TurnContext) {
           return { error: outcome.code, message: outcome.message };
         }
         if (tool === 'preview_order') {
-          const preview = outcome.data as Preview;
-          const summary = say.previewSummary(preview);
-          gate.question =
-            typeof note === 'string' && note.trim()
-              ? `${note.trim().slice(0, NOTE_LENGTH)}\n\n${summary}`
-              : summary;
-          gate.ask = {
-            kind: 'place',
-            confirmationId: preview.confirmation_id,
-            total: preview.total,
-            highValue: preview.requires_high_value_approval,
-          };
+          Object.assign(gate, confirmation(outcome.data as Preview, note));
         }
         return forModel(outcome.data);
       }

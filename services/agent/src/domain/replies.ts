@@ -44,6 +44,20 @@ export function askOverBudget(dish: string, details: Record<string, unknown>): s
 export const askReplaceCart = (dish: string, restaurant: string | undefined): string =>
   `Your cart has dishes from ${restaurant ?? 'another restaurant'}, and one order can only come from one place. Reply **yes** to empty the cart and add ${dish}, or tell me what to do instead.`;
 
+const listed = (words: readonly string[]) => words.join(', ').replaceAll('_', ' ');
+
+/** Why nothing will be ordered when the menu data cannot answer the question. */
+export const cannotCheck = (words: readonly string[]): string =>
+  `You mentioned ${listed(words)}. The menu data does not say whether dishes contain it, so I will not add or order anything here. Save it in your profile so this is always enforced.`;
+
+export const allergyStop = (dish: string, words: readonly string[]): string =>
+  `I have not set up the order: ${dish} contains ${listed(words)}, which you told me to avoid. Shall I take it out or find something else?`;
+
+export const allergyRemoved = (dish: string, words: readonly string[]): string =>
+  `I did not keep ${dish}: it contains ${listed(words)}, which you told me to avoid.`;
+
+export const cannotCheckOut = (reason: string): string => `I cannot check out yet. ${reason}`;
+
 export function cartUpdated(cart: Cart): string {
   if (cart.items.length === 0) return 'Your cart is now empty.';
   return `Added. Your cart:\n\n${lines(cart.items)}\n\n${charges(cart)}\n\nShould I check out, or would you like something else?`;

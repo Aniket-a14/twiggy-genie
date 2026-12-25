@@ -1,5 +1,5 @@
 /** The gates, tested with a model that does whatever a test tells it to, however reckless. */
-import type { ChatEvent, ToolName } from '@twiggy/contracts';
+import type { ChatEvent, ChatRequest, ToolName } from '@twiggy/contracts';
 import { TOOL_NAMES } from '@twiggy/contracts';
 import type { ModelMessage } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
@@ -8,7 +8,13 @@ import type { ToolBox, ToolOutcome, TurnStore } from '../src/application/ports.t
 import { runTurn } from '../src/application/turn.ts';
 import type { Pending } from '../src/domain/pending.ts';
 
-const item = { dish_id: 'D0001', name: 'Paneer Tikka', quantity: 1, line_total: 200 };
+const item = {
+  dish_id: 'D0001',
+  name: 'Paneer Tikka',
+  quantity: 1,
+  line_total: 200,
+  allergens: ['dairy'],
+};
 const money = { subtotal: 200, delivery_fee: 30, tax: 10, total: 240 };
 const cart = { restaurant: { id: 'R001', name: 'Spice Villa' }, items: [item], ...money };
 const preview = (highValue = false) => ({
@@ -84,7 +90,7 @@ function harness(
     offered: () => model.doStreamCalls[0]?.tools?.map((tool) => tool.name),
     said: () => events.flatMap((event) => (event.type === 'text' ? [event.delta] : [])).join(''),
     placed: () => calls.filter((call) => call.tool === 'place_order'),
-    async send(message: string, steps: Step[] = [], action?: 'confirm' | 'decline') {
+    async send(message: string, steps: Step[] = [], action?: ChatRequest['action']) {
       script = steps;
       modelCalls = 0;
       events.length = 0;
@@ -255,5 +261,63 @@ describe('budget and restaurant gates', () => {
     expect(test.pending()).toMatchObject({ kind: 'replace_cart' });
     await test.send('no');
     expect(test.calls.filter((call) => call.args.replace_cart)).toHaveLength(0);
+  });
+});
+
+describe('the check-out button', () => {
+  it('shows the summary and waits, without asking the model', async () => {
+    const test = harness({ preview_order: () => ok(preview()) });
+    await test.send('Check out my cart', [], 'checkout');
+    expect(test.modelCalls()).toBe(0);
+    expect(test.said()).toContain('₹240');
+    expect(test.pending()).toMatchObject({ kind: 'place' });
+  });
+
+  it('says why when the order cannot be previewed', async () => {
+    const test = harness({ preview_order: () => refused('RESTAURANT_CLOSED') });
+    await test.send('Check out my cart', [], 'checkout');
+    expect(test.said()).toContain('RESTAURANT_CLOSED');
+    expect(test.pending()).toBeUndefined();
+  });
+});
+
+describe('an allergy mentioned only in chat', () => {
+  it('is added to every search the model makes', async () => {
+    const test = harness({ search_restaurants: () => ok({ total_restaurants: 0 }) });
+    await test.send('I am allergic to peanuts, find food', [{ tool: 'search_restaurants' }]);
+    expect(test.calls[0]?.args).toMatchObject({ exclude_allergens: ['peanut'] });
+  });
+
+  it('takes a dish containing it straight back out of the cart', async () => {
+    const test = harness({});
+    await test.send('I am allergic to dairy. Add D0001', [
+      { tool: 'add_to_cart', args: { dish_id: 'D0001' } },
+      { say: 'Removed.' },
+    ]);
+    expect(test.calls.at(-1)).toEqual({
+      tool: 'add_to_cart',
+      args: { dish_id: 'D0001', quantity: 0, mode: 'set' },
+    });
+  });
+
+  it('stops a check-out, however it was asked for, in a later turn too', async () => {
+    const test = harness({ preview_order: () => ok(preview()) });
+    await test.send('I am allergic to dairy', [{ say: 'Noted.' }]);
+    await test.send('Check out my cart', [], 'checkout');
+    expect(test.said()).toContain('contains dairy');
+    expect(test.pending()).toBeUndefined();
+    await test.send('check out', [{ tool: 'preview_order' }]);
+    expect(test.pending()).toBeUndefined();
+    await test.send('yes', [], 'confirm');
+    expect(test.placed()).toHaveLength(0);
+  });
+
+  it('adds nothing when the menu data cannot check it', async () => {
+    const test = harness({});
+    await test.send('I am allergic to sesame, add D0001', [
+      { tool: 'add_to_cart', args: { dish_id: 'D0001' } },
+      { say: 'I cannot.' },
+    ]);
+    expect(test.calls).toHaveLength(0);
   });
 });

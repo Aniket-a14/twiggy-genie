@@ -110,6 +110,8 @@ export function createCheckout({ database, cart, outbox: pending, publish }: Dep
 
   return {
     async preview(userId: string, context: CallContext): Promise<Preview> {
+      // Otherwise a cart that was already ordered could still be there to order again.
+      await pending.settle(userId);
       const snapshot = await snapshotOf(context);
       const { restaurant, eta, address } = assertOrderable(snapshot);
       const id = newConfirmationId();
@@ -152,6 +154,7 @@ export function createCheckout({ database, cart, outbox: pending, publish }: Dep
       approveHighValue: boolean,
       context: CallContext,
     ): Promise<string> {
+      await pending.settle(userId);
       const idHash = hashConfirmationId(confirmationId);
       const { token, confirmation } = await claim(userId, idHash, approveHighValue);
       const orderId = randomUUID();

@@ -1,5 +1,6 @@
 /**
  * pnpm eval -- --run <name> [--url http://127.0.0.1:8080] [--only 1,4] [--pause-ms 0]
+ *   [--usd-per-million-input N --usd-per-million-output N]
  * Finished intents are kept, so a run stopped by a quota can be continued with the same name.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,8 @@ const { values } = parseArgs({
     only: { type: 'string' },
     'pause-ms': { type: 'string', default: '0' },
     note: { type: 'string', multiple: true, default: [] },
+    'usd-per-million-input': { type: 'string' },
+    'usd-per-million-output': { type: 'string' },
   },
 });
 const say = (line: string) => process.stdout.write(`${line}\n`);
@@ -61,14 +64,18 @@ for (const intent of intents) {
   }
 }
 
+const input = values['usd-per-million-input'];
+const output = values['usd-per-million-output'];
+const prices = input && output ? { input: Number(input), output: Number(output) } : undefined;
+
 const notes = [
   `Run "${values.run}" against ${values.url}, written ${new Date().toISOString()}.`,
-  `Intents that did not run are not counted: ${intents.length - results.length}.`,
+  'Intents that did not run count against the success rate.',
   ...values.note,
 ];
-writeFileSync(new URL('report.md', folder), markdown(results, intents, notes));
+writeFileSync(new URL('report.md', folder), markdown(results, intents, notes, prices));
 writeFileSync(
   new URL('summary.json', folder),
-  `${JSON.stringify(summarise(results, intents.length), null, 2)}\n`,
+  `${JSON.stringify(summarise(results, intents.length, prices), null, 2)}\n`,
 );
-say(JSON.stringify(summarise(results, intents.length), null, 2));
+say(JSON.stringify(summarise(results, intents.length, prices), null, 2));

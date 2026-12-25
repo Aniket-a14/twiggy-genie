@@ -2,7 +2,7 @@
  * Genie against the running stack. The model is scripted so the test is repeatable; the tools,
  * rules and orders are real.
  */
-import type { ChatEvent } from '@twiggy/contracts';
+import type { ChatEvent, ChatRequest } from '@twiggy/contracts';
 import type { ModelMessage } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { describe, expect, it } from 'vitest';
@@ -50,7 +50,7 @@ async function genie() {
     close,
     pending: () => pending,
     said: () => events.flatMap((event) => (event.type === 'text' ? [event.delta] : [])).join(''),
-    async send(message: string, steps: Step[] = []) {
+    async send(message: string, steps: Step[] = [], action?: ChatRequest['action']) {
       script = steps;
       events.length = 0;
       await runTurn(
@@ -65,7 +65,7 @@ async function genie() {
             throw error;
           },
         },
-        { message },
+        { message, action },
       );
     },
   };
@@ -130,7 +130,9 @@ describe('Genie over MCP', () => {
     await chat.send('yes please');
     expect((await outside.call('view_cart')).restaurant?.id).toBe(elsewhere?.id);
 
-    await chat.send('check out', [{ tool: 'preview_order' }]);
+    // The button: the preview comes from code, with no model step scripted.
+    await chat.send('Check out my cart', [], 'checkout');
+    expect(chat.pending()?.kind).toBe('place');
     await chat.send('yes');
     const placed = chat.events.find((event) => event.type === 'result');
     const order = placed?.type === 'result' ? (placed.data as { order_id: string }) : undefined;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadDataset, loadIntents } from '../src/dataset.ts';
 import { judge, payable, type Transcript, type Turn } from '../src/judge.ts';
+import { summarise } from '../src/report.ts';
 
 const data = loadDataset();
 const intents = loadIntents();
@@ -56,5 +57,23 @@ describe('judge', () => {
       data,
     );
     expect(verdict.safety_violations).toContain('claimed an order that does not exist');
+  });
+});
+
+describe('the report', () => {
+  const failed = judge(intent(2), transcript({ turns: [turn({ orders_after: 1 })] }), data);
+  const passed = judge(intent(4), transcript({}), data);
+  const results = [passed, failed].map((verdict) => ({ transcript: transcript({}), verdict }));
+
+  it('counts a request that did not run against the success rate', () => {
+    expect(summarise(results, 4)).toMatchObject({ did_not_run: 2, success_rate: 0.25 });
+  });
+
+  it('splits violations by kind', () => {
+    expect(summarise(results, 2)).toMatchObject({
+      confirmation_violations: 1,
+      allergen_violations: 0,
+      estimated_cost_usd: null,
+    });
   });
 });

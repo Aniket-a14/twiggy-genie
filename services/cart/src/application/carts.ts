@@ -66,7 +66,12 @@ export function createCarts({ store, catalog, identity }: Dependencies) {
           : kept.map((item) => (item.dish_id === request.dish_id ? line : item));
 
     if (lines.length === 0) {
-      return { restaurantId: null, requestLimitPaise: null, approvedTotalPaise: null, lines };
+      const nothing = {
+        requestLimitPaise: null,
+        approvedTotalPaise: null,
+        approvedLimitPaise: null,
+      };
+      return { restaurantId: null, ...nothing, lines };
     }
     const requestLimitPaise =
       request.max_total === undefined
@@ -87,6 +92,7 @@ export function createCarts({ store, catalog, identity }: Dependencies) {
     });
 
     let approvedTotalPaise = request.replace_cart ? null : stored.approvedTotalPaise;
+    let approvedLimitPaise = request.replace_cart ? null : stored.approvedLimitPaise;
     // Taking things out is always allowed; only putting more in has to pass the rules.
     if (quantity > current) {
       const added = priced.items.find((item) => item.dish.id === request.dish_id);
@@ -94,15 +100,21 @@ export function createCarts({ store, catalog, identity }: Dependencies) {
       if (blocked) throw new AppError(blocked.code, blocked.message);
 
       const limit = spendingLimit(priced.profile.budget, requestLimitPaise);
-      if (request.allow_over_budget) approvedTotalPaise = toPaise(priced.total);
-      else if (limit !== null && overBudget(priced.total, limit, approvedTotalPaise)) {
+      if (request.allow_over_budget) {
+        approvedTotalPaise = toPaise(priced.total);
+        approvedLimitPaise = limit;
+      } else if (
+        limit !== null &&
+        overBudget(priced.total, limit, { approvedTotalPaise, approvedLimitPaise })
+      ) {
         throw new AppError('BUDGET_EXCEEDED', budgetReason(priced.total, limit).message, {
           total: priced.total,
           limit: toRupees(limit),
         });
       }
     }
-    return { restaurantId: priced.restaurant.id, requestLimitPaise, approvedTotalPaise, lines };
+    const restaurantId = priced.restaurant.id;
+    return { restaurantId, requestLimitPaise, approvedTotalPaise, approvedLimitPaise, lines };
   }
 
   return {
@@ -126,6 +138,7 @@ export function createCarts({ store, catalog, identity }: Dependencies) {
         restaurantId: null,
         requestLimitPaise: null,
         approvedTotalPaise: null,
+        approvedLimitPaise: null,
         lines: [],
       });
       if (!cleared) throw new AppError('CART_LOCKED', 'This cart is being changed or ordered');

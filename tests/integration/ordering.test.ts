@@ -229,6 +229,26 @@ describe('guardrails', () => {
     expect((await me.refusal('add_to_cart', { dish_id: 'D0001' })).code).toBe('BUDGET_EXCEEDED');
   });
 
+  it('drops an over-budget approval when the budget is lowered', async () => {
+    const token = await evalToken(veg);
+    const me = await connect(token);
+    await me.call('add_to_cart', { dish_id: 'D0001', quantity: 2, allow_over_budget: true });
+    const changed = await api('/api/profile', { token, method: 'PATCH', body: { budget: 400 } });
+    expect(changed.status).toBe(200);
+    expect((await me.call('view_cart')).can_order).toBe(false);
+    expect((await me.refusal('preview_order')).code).toBe('BUDGET_EXCEEDED');
+  });
+
+  it('answers bad input as the caller’s mistake, not as a server error', async () => {
+    const tiny = await api('/api/eval/token', { body: { ...veg, budget: 0.004 } });
+    expect(tiny.status).toBe(400);
+    const token = await evalToken(veg);
+    for (const query of ['limit=50', 'min_spice=9', 'max_eta_minutes=0']) {
+      const found = await api(`/api/restaurants?${query}`, { token });
+      expect([found.status, found.body.code]).toEqual([400, 'VALIDATION_FAILED']);
+    }
+  });
+
   it('applies a limit given for this order', async () => {
     const me = await userWith(rich);
     const refused = await me.refusal('add_to_cart', { dish_id: 'D0001', max_total: 300 });

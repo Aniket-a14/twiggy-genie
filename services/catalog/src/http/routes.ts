@@ -11,6 +11,7 @@ import {
   searchResponseSchema,
 } from '@twiggy/contracts';
 import {
+  AppError,
   bearerFrom,
   currentUser,
   notFound,
@@ -35,7 +36,8 @@ export interface Dependencies {
 const number = z.coerce.number().optional();
 const list = z
   .string()
-  .max(400)
+  // Room for the longest list the request schema accepts.
+  .max(900)
   .transform((value) => value.split(',').filter(Boolean))
   .optional();
 const dishFilterQuery = {
@@ -55,6 +57,18 @@ const searchQuery = z.object({
   limit: number,
 });
 
+/** Turns query text into the typed request, or says what was wrong with it. */
+function typed<T>(schema: z.ZodType<T>, value: unknown): T {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data;
+  throw new AppError('VALIDATION_FAILED', 'The request is not valid', {
+    issues: result.error.issues.map((issue) => ({
+      path: issue.path.join('.'),
+      message: issue.message,
+    })),
+  });
+}
+
 export function registerRoutes(app: Server, { repository, identity, now }: Dependencies) {
   const security = [{ bearer: [] }];
   const profileOf = (request: FastifyRequest) => {
@@ -70,7 +84,12 @@ export function registerRoutes(app: Server, { repository, identity, now }: Depen
     '/v1/restaurants',
     { schema: { security, querystring: searchQuery, response: { 200: searchResponseSchema } } },
     async (request) =>
-      search(repository, await profileOf(request), searchRequestSchema.parse(request.query), now()),
+      search(
+        repository,
+        await profileOf(request),
+        typed(searchRequestSchema, request.query),
+        now(),
+      ),
   );
 
   app.get(
@@ -87,7 +106,7 @@ export function registerRoutes(app: Server, { repository, identity, now }: Depen
       menu(
         repository,
         await profileOf(request),
-        menuRequestSchema.parse({ ...request.query, restaurant_id: request.params.id }),
+        typed(menuRequestSchema, { ...request.query, restaurant_id: request.params.id }),
         now(),
       ),
   );
