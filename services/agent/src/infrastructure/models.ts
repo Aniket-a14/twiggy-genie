@@ -27,6 +27,17 @@ export type Model = Extract<
   { specificationVersion: 'v4' }
 >;
 
+/** Cloudflare refuses the `content: null` an assistant message with only tool calls normally has. */
+function withStringContent(body: Record<string, unknown>): Record<string, unknown> {
+  const messages = body.messages as { content?: unknown }[];
+  return {
+    ...body,
+    messages: messages.map((message) =>
+      message.content === null ? { ...message, content: '' } : message,
+    ),
+  };
+}
+
 function build(config: ModelConfig, provider?: Provider, modelId?: string): Model | undefined {
   if (!provider || !modelId) return undefined;
   if (provider === 'google') {
@@ -45,6 +56,7 @@ function build(config: ModelConfig, provider?: Provider, modelId?: string): Mode
       baseURL: `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`,
       apiKey,
       includeUsage: true,
+      transformRequestBody: withStringContent,
     })(modelId);
   }
   const apiKey = config.OPENROUTER_API_KEY;

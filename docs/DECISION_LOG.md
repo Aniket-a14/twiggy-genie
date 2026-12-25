@@ -208,7 +208,7 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 
 - Status: Approved (2026-12-25).
 - Context: both free tiers in use have low limits, so a busy spell could leave Genie with no model.
-- Selected: Cloudflare Workers AI `@cf/openai/gpt-oss-120b` as a third model, tried after Gemini and Groq. It is called through the OpenAI-compatible API. Evaluation runs still use the primary only.
+- Selected: Cloudflare Workers AI `@cf/openai/gpt-oss-120b` as a third model, tried after Gemini and Groq. It is called through the OpenAI-compatible API, which refuses `content: null` on a message that only calls a tool, so that is sent as an empty string. Evaluation runs still use the primary only.
 - Reason: a separate free allowance (10,000 Neurons a day) for the model already used as the fallback.
 - Trade-offs: one more dependency and two more secrets. When the first two both fail, a turn can wait up to 40 seconds before the third is asked.
 

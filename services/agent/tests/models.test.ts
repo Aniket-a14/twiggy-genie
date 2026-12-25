@@ -103,6 +103,32 @@ describe('the configured chain', () => {
     ]);
   });
 
+  it('sends Cloudflare an empty string, not null, for a message that only calls a tool', async () => {
+    let sent: { messages: { role: string; content: unknown }[] } | undefined;
+    vi.stubGlobal('fetch', async (_input: unknown, init: RequestInit) => {
+      sent = JSON.parse(String(init.body));
+      return new Response(events, { headers: { 'content-type': 'text/event-stream' } });
+    });
+    const model = configuredModel(
+      {
+        LLM_PROVIDER: 'cloudflare',
+        LLM_MODEL: '@cf/openai/gpt-oss-120b',
+        CLOUDFLARE_ACCOUNT_ID: 'account',
+        CLOUDFLARE_API_TOKEN: 'test',
+      },
+      () => undefined,
+    );
+    await model?.doStream({
+      prompt: [
+        {
+          role: 'assistant',
+          content: [{ type: 'tool-call', toolCallId: '1', toolName: 'view_cart', input: {} }],
+        },
+      ],
+    });
+    expect(sent?.messages[0]?.content).toBe('');
+  });
+
   it('leaves out a model whose credentials are missing', () => {
     const config = { LLM_PROVIDER: 'cloudflare' as const, LLM_MODEL: 'any' };
     expect(configuredModel(config, () => undefined)).toBeUndefined();
