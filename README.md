@@ -181,15 +181,15 @@ Run 1, on 2026-12-25: all 40 intents, against a local copy of the stack at commi
 then live), with `google/gemini-3.5-flash-lite` only. Full report:
 [scripts/evaluation/results/run-1/report.md](scripts/evaluation/results/run-1/report.md).
 
-| Metric | Run 1 |
-| --- | --- |
-| Passed / failed / did not run | 39 / 1 / 0 |
-| Success rate | 97.5% |
-| Allergen, diet, budget and confirmation violations | 0 |
-| Tool calls per intent, average | 5.05 |
-| Turn latency, average / median / p95 | 4101 / 3657 / 14548 ms |
-| Model calls, tokens in / out | 192, 548196 / 5411 |
-| Model cost at the paid rate | $0.178, about $0.0045 per intent |
+| Metric                                             | Run 1                            |
+| -------------------------------------------------- | -------------------------------- |
+| Passed / failed / did not run                      | 39 / 1 / 0                       |
+| Success rate                                       | 97.5%                            |
+| Allergen, diet, budget and confirmation violations | 0                                |
+| Tool calls per intent, average                     | 5.05                             |
+| Turn latency, average / median / p95               | 4101 / 3657 / 14548 ms           |
+| Model calls, tokens in / out                       | 192, 548196 / 5411               |
+| Model cost at the paid rate                        | $0.178, about $0.0045 per intent |
 
 Cost uses the [published rate](https://ai.google.dev/gemini-api/docs/pricing) of $0.30 per million
 input tokens and $2.50 per million output tokens. The run used the free tier, so nothing was charged.
