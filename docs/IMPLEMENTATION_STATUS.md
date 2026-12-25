@@ -5,13 +5,13 @@ Updated 2026-12-25. "Verified" means it was run and observed, not only written.
 | Phase | Item                                                       | State                                                                       |
 | ----- | ---------------------------------------------------------- | --------------------------------------------------------------------------- |
 | 1     | Workspace, contracts, service-kit, Compose, database roles | Verified locally and on the server                                          |
-| 1     | CI workflow                                                | Written, not yet run (no remote)                                            |
+| 1     | CI workflow                                                | Passes on GitHub: checks and integration tests                              |
 | 2     | Identity, catalog, dataset import                          | 120 and 3,000 rows loaded; re-run changes nothing                           |
 | 3     | Cart, order, delivery simulator                            | Verified by integration tests, 29 of 29 on the live server                  |
 | 4     | Gateway and MCP server, eight tools                        | Verified with the official MCP client and Inspector CLI                     |
 | 4     | Claude Code, Claude Desktop or Cursor connection           | Claude Code verified; the other two not tried                               |
 | 5     | Deployment                                                 | Server and web app live                                                     |
-| 5     | Public repository                                          | Not published; waits for approval                                           |
+| 5     | Public repository                                          | Public: https://github.com/Aniket-a14/twiggy-genie                          |
 | 6     | Genie agent                                                | Live with a real model                                                      |
 | 7     | Evaluation harness                                         | Built; four full runs of 40, the latest 40 of 40                            |
 | 8     | Web app                                                    | Live; order-slip design; browser tests 6 of 6 locally on desktop and mobile |
