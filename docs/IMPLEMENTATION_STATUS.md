@@ -13,7 +13,7 @@ Updated 2026-12-25. "Verified" means it was run and observed, not only written.
 | 5     | Deployment                                                 | Server and web app live                                                     |
 | 5     | Public repository                                          | Not published; waits for approval                                           |
 | 6     | Genie agent                                                | Live with a real model                                                      |
-| 7     | Evaluation harness                                         | Built; two full runs of 40, a third under way                               |
+| 7     | Evaluation harness                                         | Built; four full runs of 40, the latest 40 of 40                            |
 | 8     | Web app                                                    | Live; order-slip design; browser tests 6 of 6 locally on desktop and mobile |
 | 9     | Adversarial hardening                                      | External review findings fixed; safety cases in the tests                   |
 | 9     | Bonuses (live tracking in chat, preference memory)         | Live tracking and voice ordering built; preference memory not built         |

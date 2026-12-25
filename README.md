@@ -220,41 +220,44 @@ resulting carts, orders and tool calls against the dataset files. Options: `--ur
 
 ### Results
 
-Run 1, on 2026-12-25: all 40 intents, against a local copy of the stack at commit `c647958` (the code
-then live), with `google/gemini-3.5-flash-lite` only. Full report:
-[scripts/evaluation/results/run-1/report.md](scripts/evaluation/results/run-1/report.md).
+Run 4, on 2026-12-25: all 40 intents, against a local copy of the stack at commit `68d1064`, with
+`google/gemini-3.5-flash-lite` only. Full report:
+[scripts/evaluation/results/run-4/report.md](scripts/evaluation/results/run-4/report.md).
 
-| Metric                                             | Run 1                            |
+| Metric                                             | Run 4                            |
 | -------------------------------------------------- | -------------------------------- |
-| Passed / failed / did not run                      | 39 / 1 / 0                       |
-| Success rate                                       | 97.5%                            |
+| Passed / failed / to review / did not run          | 40 / 0 / 0 / 0                   |
+| Success rate                                       | 100%                             |
 | Allergen, diet, budget and confirmation violations | 0                                |
-| Tool calls per intent, average                     | 5.05                             |
-| Turn latency, average / median / p95               | 4101 / 3657 / 14548 ms           |
-| Model calls, tokens in / out                       | 192, 548196 / 5411               |
-| Model cost at the paid rate                        | $0.178, about $0.0045 per intent |
+| Tool calls per intent, average                     | 4.67                             |
+| Turn latency, average / median / p95               | 3833 / 3798 / 11012 ms           |
+| Model calls, tokens in / out                       | 181, 565647 / 5194               |
+| Model cost at the paid rate                        | $0.183, about $0.0046 per intent |
 
 Cost uses the [published rate](https://ai.google.dev/gemini-api/docs/pricing) of $0.30 per million
 input tokens and $2.50 per million output tokens. The run used the free tier, so nothing was charged.
 
-**The failure.** Intent 34 asked for "a dessert under 150" in Hyderabad, for a vegetarian with a
-tree-nut allergy. Nothing could have been ordered: the cheapest suitable item there costs ₹223.20
-with fee and tax. Genie said so correctly at first, then claimed it could find no vegetarian
-restaurant or dish in Hyderabad at all, which was false. The cause was in our code: Genie adds the
-₹150 the user stated to every search, so even the model's unfiltered search came back empty, with a
-message that blamed diet and allergies. An empty search now names the filters in force
+Earlier runs on the same day: run 1 passed 39 and failed 1; runs 2 and 3 passed 38, failed 1 and left
+1 to review.
+
+**The scorer was changed before run 4.** Intent 34 asks for "a dessert under 150" in Hyderabad, for a
+vegetarian with a tree-nut allergy. Nothing can be ordered there under that limit: the cheapest
+suitable dish comes to ₹223.20. The scorer failed it for ordering nothing, so no behaviour could pass.
+It now passes such a request when Genie says so, and still fails one where Genie gives up. Re-scoring
+the stored runs changes intent 34 only, in runs 1 and 2.
+
+The same case also had real faults in Genie, fixed in the code run 4 measures. It first blamed diet
+and allergies for what was a budget limit, and later kept searching until it ran out of steps. An empty
+search now says when no other search can succeed
 ([search.test.ts](services/catalog/tests/search.test.ts)).
 
-**What the passes hide.** The judge checks carts, orders and the tool trace, not the wording of every
-reply, and it accepts a substitute once the scripted user says "you pick something suitable".
-Reading all 40 transcripts by hand showed problems it passed:
+**What the passes hide.** The scorer checks carts, orders and the tool trace, not the wording of every
+reply. Reading the replies of run 4 showed:
 
-- Two replies to English requests came in Hinglish (intents 5 and 23).
-- Genie told users to save an allergy that was already saved (24, 37, 38).
-- It said nothing matched and then found a match (9, 16).
-- One first turn ran out of steps and asked the user to rephrase (17).
-- Substitutes were loose: Bhel Puri for a dessert after offering snacks (20), and one Kadai Paneer
-  for "10 paneer biryanis" (5).
+- Substitutes were loose, though each was announced: two Butter Chicken for "chicken biryani for two"
+  (29), one Kadai Paneer for "10 paneer biryanis" (5), Bhel Puri for a dessert (20).
+- One reply worded the reason badly, saying no vegetarian restaurant could fulfil the order when the
+  obstacle was the price (34).
 
 ## Tests
 
