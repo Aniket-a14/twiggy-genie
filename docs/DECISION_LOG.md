@@ -1,0 +1,130 @@
+# Decision Log
+
+Statuses: Proposed, Awaiting approval, Approved, Implemented, Superseded. Status is given per entry.
+
+Constraints given by the owner on 2026-12-25: deadline Sunday 2026-12-27 23:59; budget zero; has a Gemini key, Groq/OpenRouter access and AWS/GCP accounts.
+
+Each entry records context, alternatives, recommendation, trade-offs and risks. "Selected" and "Reason" are filled in on approval.
+
+## ARCH-001 Language and core stack
+- Status: Approved (2026-12-25). Date raised: 2026-12-25. Selected: A: TypeScript, Fastify, Zod, Drizzle, Next.js, Vitest.
+- Reason: Approved the recommendation.
+- Context: shared contracts across gateway, services, MCP, agent and web.
+- Alternatives: (A) TypeScript on Node with Fastify, Zod, Drizzle, Next.js, Vitest; (B) same with NestJS and Prisma; (C) Python FastAPI backend with Next.js.
+- Recommendation: A.
+- Trade-offs: less built-in structure than NestJS; layering is our discipline.
+- Risks: Drizzle is pre-1.0; lint tooling support for TypeScript 7 needs checking.
+
+## ARCH-002 Repository layout
+- Status: Approved (2026-12-25). Date raised: 2026-12-25. Selected: A: monorepo with pnpm workspaces and Turborepo.
+- Reason: Approved as part of the bundle answered "Add Redis".
+- Context: one challenge submission with shared contracts.
+- Alternatives: (A) monorepo with pnpm workspaces and Turborepo; (B) polyrepo.
+- Recommendation: A.
+- Trade-offs: CI needs affected-package filtering; boundaries need lint rules.
+- Risks: accidental coupling through shared packages.
+
+## ARCH-003 Service boundaries
+- Status: Approved (2026-12-25). Date raised: 2026-12-25. Selected: B: the brief's full split, with separate cart, order and delivery services.
+- Reason: Owner's choice over the recommendation, after the 2.5 day deadline was stated. Consequence: order placement crosses cart and order services, so it needs an explicit consistency design.
+- Context: place_order must check cart, confirmation and create the order atomically.
+- Alternatives: (A) gateway, identity, catalog, commerce (cart and order) with a separate worker process, mcp, agent, web; (B) the brief's proposal with separate cart, order and delivery services; (C) modular monolith plus mcp and web (conflicts with the brief).
+- Recommendation: A.
+- Trade-offs: cart and order cannot be deployed independently.
+- Risks: evaluators may expect a separate cart service; document the reason in an ADR.
+
+## ARCH-004 Database
+- Status: Approved (2026-12-25). Date raised: 2026-12-25. Selected: A: one PostgreSQL instance, schema and role per service.
+- Reason: Approved as part of the bundle answered "Add Redis".
+- Context: data ownership per service on a small budget.
+- Alternatives: (A) one PostgreSQL instance, one schema and role per service; (B) one database per service; (C) MongoDB.
+- Recommendation: A, with no cross-schema queries or foreign keys.
+- Trade-offs: shared failure domain.
+- Risks: connection limits on free hosted tiers.
+
+## ARCH-005 Inter-service communication
+- Status: Approved (2026-12-25). Date raised: 2026-12-25. Selected: REST between services, plus Redis.
+- Reason: Owner added Redis. Its exact uses (rate limits, events, jobs) are still to be agreed in system design.
+- Context: mostly request/response; only order progression is asynchronous.
+- Alternatives: (A) REST/JSON with Zod contracts and OpenAPI, Postgres-backed jobs, no broker; (B) gRPC; (C) REST plus Redis Streams, RabbitMQ or NATS.
+- Recommendation: A, with timeouts and retries only on reads or idempotent writes.
+- Trade-offs: no event fan-out; polling latency in the worker.
+- Risks: chains of synchronous calls add latency.
+
+## ARCH-006 Authentication
+- Status: Approved (2026-12-25). Date raised: 2026-12-25. Selected: A: opaque external tokens, short-lived signed internal JWT.
+- Reason: Approved the recommendation.
+- Context: the MCP bearer token comes from /api/eval/token; services must not trust a user id from a caller.
+- Alternatives: (A) opaque external token stored hashed, gateway or MCP exchanges it for a short-lived signed internal JWT; (B) long-lived JWT everywhere; (C) OAuth 2.1 provider.
+- Recommendation: A, with Argon2id passwords and httpOnly cookies for the web app.
+- Trade-offs: identity lookup on each external request.
+- Risks: MCP clients that accept only OAuth need a bridge such as mcp-remote.
+
+## ARCH-007 Agent framework and LLM
+- Status: Approved (2026-12-25). Date raised: 2026-12-25. Selected: Vercel AI SDK, free Gemini first, Groq/OpenRouter fallback.
+- Reason: Approved the recommendation. Eval runs are throttled and record which model answered.
+- Context: streaming, visible tool calls, eval cost and rate limits.
+- Alternatives: framework: Vercel AI SDK, LangGraph, Mastra. Model: Gemini Flash-class, Groq, OpenRouter.
+- Recommendation: Vercel AI SDK with our own explicit confirmation state; provider behind configuration; a paid Gemini Flash-class key with a spending cap.
+- Trade-offs: state machine is ours to write; spend is not zero.
+- Risks: free-tier limits may not cover a 40-intent eval run.
+
+## ARCH-008 Deployment
+- Status: Approved (2026-12-25). Date raised: 2026-12-25. Selected: A: web on Vercel, backend via Docker Compose on one AWS EC2 VM.
+- Reason: owner chose it, conditional on free credits or free tier. Not yet verified on the account. Replaces the paid-VM wording below.
+- Context: hidden tests need a responsive public endpoint.
+- Alternatives: (A) web on Vercel, backend via Docker Compose on one small VM with TLS; (B) Google Cloud Run; (C) free sleeping tiers such as Render.
+- Recommendation: A.
+- Trade-offs: single point of failure; we patch the host.
+- Risks: monthly cost; C risks timeouts from cold starts.
+
+## SAFE-001 Unrecognised allergens
+- Status: Approved (2026-12-25).
+- Context: Profile values may not match the seven data tags.
+- Alternatives: block ordering; reject profile; warn and allow.
+- Selected: Map known aliases (peanuts, Bangalore). For unrecognised allergens allow browsing, block cart additions.
+- Reason: owner accepted the recommendation.
+- Trade-offs and risks: Some users cannot order at all.
+
+## SAFE-002 Budget meaning
+- Status: Approved (2026-12-25).
+- Context: Budget could mean subtotal or payable.
+- Alternatives: final payable; subtotal; no fees.
+- Selected: Budget applies to the whole order's final payable amount.
+- Reason: owner accepted the recommendation.
+- Trade-offs and risks: Fewer dishes qualify if fees are charged.
+
+## PROD-001 Operating hours
+- Status: Approved (2026-12-25).
+- Context: Tests may run while restaurants are closed.
+- Alternatives: real IST with override; real IST only; flag only.
+- Selected: Enforce is_open and IST hours; an env setting can fix the clock for tests and demo, documented.
+- Reason: owner accepted the recommendation.
+- Trade-offs and risks: An override left on in production would weaken the rule.
+
+## SAFE-003 Order confirmation
+- Status: Approved (2026-12-25).
+- Context: the server cannot prove that a human agreed.
+- Alternatives: id plus Genie gate; also MCP elicitation; approval in web app.
+- Selected: one-time confirmation id for all clients; Genie also blocks place_order until a new user turn confirms; orders above 2,000 need an extra optional field.
+- Reason: owner accepted the recommendation.
+- Trade-offs and risks: an external client can still preview and place without asking a human.
+
+## PROD-002 One restaurant per cart
+- Status: Approved (2026-12-25).
+- Context: ETA, availability and order lifecycle are per restaurant.
+- Alternatives: one restaurant; several.
+- Selected: one. Reason: owner accepted the recommendation. Trade-off: less flexible.
+
+## PROD-003 Order defaults
+- Status: Approved (2026-12-25).
+- Context: values the brief and dataset do not specify.
+- Alternatives: approve; approve with no fees; change individual values.
+- Selected: straight-line distance, 20 km/h, city-centre default address; flat delivery fee plus 5% tax; cancel before PREPARING; about 30 s per simulated stage; simulated cash; Jain means jain_friendly is true.
+- Reason: owner accepted. Risks: illustrative values; the fee amount is proposed in the system design.
+
+## ENG-001 Version control
+- Status: Approved (2026-12-25).
+- Context: a public repository is required, created after the brief unlocked.
+- Alternatives: local git now; public GitHub now; git at the end.
+- Selected: local git now; ask again before creating or pushing to GitHub. Reason: owner accepted.
