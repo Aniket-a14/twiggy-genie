@@ -128,3 +128,8 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Context: a public repository is required, created after the brief unlocked.
 - Alternatives: local git now; public GitHub now; git at the end.
 - Selected: local git now; ask again before creating or pushing to GitHub. Reason: owner accepted.
+
+## ARCH-008 note: AWS check (2026-12-25, read-only)
+- Account plan: FREE, ACTIVE, about 199.99 USD credits, expires 2027-06-09.
+- Blocker: an organization service control policy explicitly denies EC2 reads (tried ap-south-1 and us-east-1). Other services were not tested.
+- ARCH-008 stays selected but cannot be carried out until the policy allows EC2.
