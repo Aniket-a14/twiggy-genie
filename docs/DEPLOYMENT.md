@@ -80,5 +80,5 @@ days. The dumps stay on the same server, so they protect against a bad change, n
 
 ## After judging
 
-Stop or terminate the server and release the fixed IP address. A fixed IP can be charged for even
-while the server is stopped.
+The live links have to stay up until 31 January 2027. After that date, stop or terminate the server
+and release the fixed IP address. A fixed IP can be charged for even while the server is stopped.

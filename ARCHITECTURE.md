@@ -58,7 +58,23 @@ idempotent writes are retried. Every request carries an `x-request-id` that appe
 
 One PostgreSQL instance, one schema and one login role per owner. A role can use only its own
 schema, so a service cannot read another's tables. There are no cross-schema queries or foreign keys.
-Tables are listed in [DATA_MODEL.md](DATA_MODEL.md).
+
+```mermaid
+erDiagram
+  users ||--|| profiles : has
+  users ||--o{ tokens : holds
+  users ||--o| carts : has
+  restaurants ||--o{ dishes : serves
+  carts ||--o{ cart_items : contains
+  users ||--o{ confirmations : previews
+  confirmations ||--o| orders : "creates at most one"
+  orders ||--|{ order_items : "snapshot of"
+  orders ||--o{ status_history : records
+  users ||--o{ conversations : has
+  conversations ||--o{ messages : contains
+```
+
+Lines between different services are references by id, not foreign keys. Tables are listed in [docs/DATA_MODEL.md](docs/DATA_MODEL.md).
 
 Redis holds rate-limit counters and order status events. Nothing in it is needed to stay correct:
 if Redis is down, rate limiting lets requests through and live updates are lost.
@@ -99,6 +115,7 @@ flowchart TB
   P -->|checkout button| PRE[code previews. No model]
   P -->|otherwise| LLM[model with MCP tools, up to 8 steps]
   LLM --> GATE[code checks each tool call: consent flags removed, chat limit and allergies applied]
+  LLM --> SAY[code checks each sentence against the tool results before it is shown]
   GATE -->|needs the user's answer| ASK[code writes the question and stops the model]
 ```
 
@@ -108,6 +125,10 @@ flowchart TB
 - Order summaries and yes-or-no questions are written by code from tool results.
 - A spending limit or an allergy said in chat is read from the user's words and applied to tool
   calls, whatever the model passes.
+- A sentence that states a price or a restaurant found in no tool result or message, or that advises
+  saving an allergy already saved, is held back. A dish the model takes out of the cart is named to
+  the user by code.
+- Facts come from typed lookups in the database, not from retrieval over embedded text.
 - Only the last 40 messages are sent to the model, with older tool results shortened.
 - If a model fails or says nothing for 20 seconds, the next one in the chain is asked, as long as no
   output has been sent yet.
@@ -168,7 +189,7 @@ stage.
 
 One `m7i-flex.large` in Sydney runs every container under Docker Compose with memory limits and
 restart policies. Caddy is the only process exposed and obtains the certificate. The web app runs on
-Vercel. See [DEPLOYMENT.md](DEPLOYMENT.md).
+Vercel. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Scalability
 
@@ -180,3 +201,19 @@ Vercel. See [DEPLOYMENT.md](DEPLOYMENT.md).
 - Catalog search reads a city's restaurants and dishes and filters in memory. That suits 3,000
   dishes; a much larger catalogue would need the filters in SQL.
 - The free model tiers limit chat throughput far before the services do.
+
+## Trade-offs
+
+| Choice                                                       | What it buys                                                                           | What it costs                                                                                                              |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Cart, order, delivery and the rest as separate services      | each owns its data, and can fail and change alone                                      | placing an order needs a claim, a cart lock and an outbox where one transaction would have done; more to run on one server |
+| The confirmation id and every consent flag live in code      | a model, a prompt or injected text cannot place an order or lift a limit through Genie | Genie accepts a narrow set of yes and no phrases; another MCP client can still call both tools without asking its user     |
+| Code writes money, order and yes-or-no messages              | totals and consent are never paraphrased                                               | those messages read the same every time                                                                                    |
+| Database lookups with a reply check, not vector retrieval    | exact filters on price, allergen and time; nothing to keep in sync                     | a search word matches names and a fixed list of food kinds, so some synonyms are missed                                    |
+| Allergies and limits said in chat are read by fixed patterns | the same words always have the same effect                                             | unusual wording can be missed; only the saved profile always holds                                                         |
+| Free model tiers with a fallback chain                       | no running cost                                                                        | daily and per-minute quotas; a reply already streaming is not moved to another model                                       |
+| Catalog filters a city in memory                             | simple code that is fast for 3,000 dishes                                              | a much larger catalogue needs the filters in SQL                                                                           |
+| One server on AWS credits                                    | cheap and easy to reason about                                                         | a single point of failure; a release takes it down for about a minute                                                      |
+| Speech handled by the browser                                | voice with no server, key or cost                                                      | only in browsers that have it, and Chrome sends the audio to Google                                                        |
+
+The decisions behind these are in [docs/adr](docs/adr) and [docs/DECISION_LOG.md](docs/DECISION_LOG.md).

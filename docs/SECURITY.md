@@ -32,7 +32,7 @@ parameterised queries.
 
 ## The model
 
-The model is not trusted. See the agent section of [ARCHITECTURE.md](ARCHITECTURE.md): it cannot
+The model is not trusted. See the agent section of [ARCHITECTURE.md](../ARCHITECTURE.md): it cannot
 place orders, cannot set consent flags, never sees confirmation ids, and summaries are written by
 code. Restaurant descriptions never reach it.
 

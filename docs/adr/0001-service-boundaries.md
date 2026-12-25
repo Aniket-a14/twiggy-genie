@@ -4,7 +4,7 @@ Status: accepted, 2026-12-25. See ARCH-003 and ARCH-005 in [the decision log](..
 
 ## Context
 
-The brief asks for microservices. Placing an order must check the cart, the confirmation and create the order
+The project set out to use separate services. Placing an order must check the cart, the confirmation and create the order
 without errors or duplicates. A combined cart-and-order service would have made that one database transaction and
 was recommended for the short schedule; the owner chose the full split.
 

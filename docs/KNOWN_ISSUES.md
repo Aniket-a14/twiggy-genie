@@ -11,3 +11,7 @@
 - Genie handles one message per conversation at a time, tracked in memory, so it assumes a single agent instance.
 - Rate limits are counted per network address. Requests through the web app reach the server from Vercel's addresses, so web users share them (for example 20 sign-ins or sign-ups and 60 chat messages a minute per address).
 - Each server release restarts everything, including the database, and takes the service down for about a minute.
+- Voice uses the browser's speech service. Chrome sends the audio to Google, and browsers without the service show no microphone button.
+- Genie understands Hinglish but often answers it in English.
+- There is no memory of past orders ("my usual") and no shared group cart.
+- Genie holds back a sentence that names a price or restaurant it was not told about. It cannot judge other claims, and it can hold back a true sentence that words an amount differently.

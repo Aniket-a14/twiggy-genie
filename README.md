@@ -13,18 +13,50 @@ order confirmation are enforced in code, not left to a model.
 | Evaluation token | `POST /api/eval/token`                   |
 | MCP endpoint     | `/mcp` (bearer token)                    |
 
+## Test logins
+
+These work on the web app. Both are throwaway demo accounts with no real data.
+
+| Email                     | Password          | Profile                                             |
+| ------------------------- | ----------------- | --------------------------------------------------- |
+| `demo-veg@example.com`    | `genie-demo-2026` | vegetarian, peanut allergy, Bengaluru, budget ₹500  |
+| `demo-nonveg@example.com` | `genie-demo-2026` | eats everything, no allergies, Delhi, budget ₹1,500 |
+
+You can also sign up with any email address. For automated tests, use the
+[evaluation token](#get-an-evaluation-token) instead.
+
 The deployed server fixes the clock used for **opening hours** at 19:30 India time, so restaurants
 are open whenever it is tested. Order timing and token expiry use real time.
 
 ## Features
 
 - Register, sign in, save diet, allergens, city, budget and delivery addresses.
-- Search restaurants and dishes by cuisine, words, spice, price, final amount, delivery time and rating.
+- Search restaurants and dishes by cuisine, words, veg, spice, price, final amount, delivery time and rating.
 - A one-restaurant cart with fee, tax and delivery estimate.
 - Order preview with a single-use confirmation id, placement, tracking and cancellation.
 - Simulated order progress: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`.
-- Genie: English and Hinglish chat with streamed replies, visible tool calls and a live cart.
+- Genie: chat with streamed replies, visible tool calls and a live cart. It understands Hinglish.
+- Order progress appears in the chat while the order moves.
+- Order by voice and hear the reply, in browsers that support speech.
 - The same eight actions for any MCP client.
+
+## Feature status
+
+| Requirement                                                   | State                                                                 |
+| ------------------------------------------------------------- | --------------------------------------------------------------------- |
+| M1 Sign up, log in, profile; carts and orders belong to users | Done                                                                  |
+| M2 Search filters, menus, carts, order lifecycle, closed      | Done                                                                  |
+| M3 MCP server, typed tools, per-user auth, confirmation id    | Done; checked with the official MCP client and Inspector              |
+| M4 Multi-turn ordering, one question when unclear, preview    | Done; limits of the model are listed under Evaluation                 |
+| M5 Guardrails in code                                         | Done; an allergy only said in chat is read by fixed patterns          |
+| M6 Evaluation of the sample intents                           | Done; all 40                                                          |
+| G1 Streaming replies and tool trace                           | Done                                                                  |
+| G2 Preference memory from past orders                         | Not built                                                             |
+| G3 Live order tracking in the chat                            | Done                                                                  |
+| Bonus: voice ordering                                         | Done with the browser's speech service; needs Chrome, Edge or Safari  |
+| Bonus: Hinglish                                               | Partly: understood and consented to, but replies are often in English |
+| Bonus: group orders                                           | Not built                                                             |
+| Bonus: time of day                                            | Partly: the model is told the meal time, with no separate suggestions |
 
 ## Architecture
 
@@ -48,7 +80,7 @@ flowchart LR
   G & O --> R[(Redis)]
 ```
 
-More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+More in [ARCHITECTURE.md](ARCHITECTURE.md), including the data model and trade-offs.
 
 **Stack:** TypeScript 7 on Node 26, Fastify 5, Zod 4, Drizzle, PostgreSQL 17, Redis 8,
 MCP TypeScript SDK 2, Vercel AI SDK 7, Next.js 16, Docker Compose, Caddy, pnpm and Turborepo.
@@ -228,6 +260,33 @@ See [docs/TESTING.md](docs/TESTING.md).
 One AWS EC2 server runs the Compose stack behind Caddy; the web app is on Vercel.
 Steps, rollback and backups are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+## AI usage log
+
+This project was built with AI tools doing most of the typing. What they did and how it
+was checked:
+
+| Tool                             | Used for                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| Claude Code (Anthropic)          | discovery, design options, most code and tests, documents, deployment, evaluation runs |
+| Google Antigravity CLI (Gemini)  | a critical review of the first version, and drafting the web design                    |
+| Gemini, then Groq and Cloudflare | the models inside Genie; the evaluation uses Gemini only                               |
+
+The owner of the repository chose the architecture from options put to them, set the design
+direction, and approved each deployment.
+
+Checks on the output, and what they caught:
+
+- **Unit, integration and browser tests.** The browser test for "New chat" was written after the owner
+  found the button kept the old chat.
+- **Evaluation judged against the dataset**, not against our own catalog. It caught a search that
+  blamed diet and allergies for a budget limit.
+- **Reading the transcripts.** It found replies in the wrong language and loose substitutions that
+  the scorer passed.
+- **Using the live app.** Genie, asked only to add a sweet, also replaced the paneer without saying
+  so. Code now names every dish the model removes.
+- **Review of generated design.** A drafted landing page contained restaurants, prices and an address
+  that did not exist; they were replaced with rows from the dataset.
+
 ## Known limitations
 
 The main ones: an external MCP client can preview and place an order without asking a person;
@@ -236,7 +295,7 @@ distance. The full list is in [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 
 ## Documents
 
-[Architecture](docs/ARCHITECTURE.md) · [System design](docs/SYSTEM_DESIGN.md) ·
+[Architecture](ARCHITECTURE.md) · [System design](docs/SYSTEM_DESIGN.md) ·
 [API](docs/API_REFERENCE.md) · [MCP tools](docs/MCP_TOOLS.md) · [Data model](docs/DATA_MODEL.md) ·
 [Security](docs/SECURITY.md) · [Threat model](docs/THREAT_MODEL.md) · [Testing](docs/TESTING.md) ·
 [Deployment](docs/DEPLOYMENT.md) · [Decisions](docs/DECISION_LOG.md) · [ADRs](docs/adr)
