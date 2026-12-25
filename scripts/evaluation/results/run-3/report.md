@@ -2,7 +2,7 @@
 
 - Run "run-3" against http://127.0.0.1:8080, written 2026-12-25T08:34:08.096Z.
 - Intents that did not run count against the success rate.
-- Code at commit 152236e (run 2 code plus the grounding check, food-kind search, the veg filter and the removed-dish note), run on a local copy of the stack.
+- Code at commit 3f41f6e (run 2 code plus the grounding check, food-kind search, the veg filter and the removed-dish note), run on a local copy of the stack.
 - Model google/gemini-3.5-flash-lite only; the fallback and backup models were switched off. Opening-hours clock fixed at 19:30 IST.
 - Cost is what these tokens would cost at the paid rate on ai.google.dev (USD 0.30 input, USD 2.50 output per million, read 2026-12-25). The run used the free tier, so nothing was charged.
 

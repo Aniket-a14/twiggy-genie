@@ -2,7 +2,7 @@
 
 - Run "run-4" against http://127.0.0.1:8080, written 2026-12-25T09:30:19.041Z.
 - Intents that did not run count against the success rate.
-- Code at commit 68d1064 (run 3 code plus preference memory, group orders, time and weather suggestions, and clearer empty-search notices), run on a local copy of the stack.
+- Code at commit 7b8f426 (run 3 code plus preference memory, group orders, time and weather suggestions, and clearer empty-search notices), run on a local copy of the stack.
 - Model google/gemini-3.5-flash-lite only; the fallback and backup models were switched off. Opening-hours clock fixed at 19:30 IST.
 - Scorer change since run 3: a request that nothing can satisfy passes when Genie says so and fails when it gives up. Before, intent 34 could not pass at all. On the run 1 to 3 transcripts this changes intent 34 only, in runs 1 and 2.
 - Cost is what these tokens would cost at the paid rate on ai.google.dev (USD 0.30 input, USD 2.50 output per million, read 2026-12-25). The run used the free tier, so nothing was charged.

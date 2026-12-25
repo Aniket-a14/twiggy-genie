@@ -2,7 +2,7 @@
 
 - Run "run-1" against http://127.0.0.1:8080, written 2026-12-25T06:33:59.543Z.
 - Intents that did not run count against the success rate.
-- Code at commit c647958, the same as the live server, run on a local copy of the stack.
+- Code at commit c229e82, the same as the live server, run on a local copy of the stack.
 - Model google/gemini-3.5-flash-lite only; the fallback model was switched off. Opening-hours clock fixed at 19:30 IST.
 - Cost is what these tokens would cost at the paid rate on ai.google.dev (USD 0.30 input, USD 2.50 output per million, read 2026-12-25). The run used the free tier, so nothing was charged.
 

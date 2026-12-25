@@ -220,7 +220,7 @@ resulting carts, orders and tool calls against the dataset files. Options: `--ur
 
 ### Results
 
-Run 4, on 2026-12-25: all 40 intents, against a local copy of the stack at commit `68d1064`, with
+Run 4, on 2026-12-25: all 40 intents, against a local copy of the stack at commit `7b8f426`, with
 `google/gemini-3.5-flash-lite` only. Full report:
 [scripts/evaluation/results/run-4/report.md](scripts/evaluation/results/run-4/report.md).
 

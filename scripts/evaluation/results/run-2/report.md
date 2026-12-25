@@ -2,7 +2,7 @@
 
 - Run "run-2" against http://127.0.0.1:8080, written 2026-12-25T08:02:29.864Z.
 - Intents that did not run count against the success rate.
-- Code at commit e992889 (run 1 fixes and the backup model), run on a local copy of the stack.
+- Code at commit 99eb2a3 (run 1 fixes and the backup model), run on a local copy of the stack.
 - Model google/gemini-3.5-flash-lite only; the fallback and backup models were switched off. Opening-hours clock fixed at 19:30 IST.
 - The free tier allows 500 requests a day. It ran out after 32 intents; the other 8 ran later the same day with a key from a second Google project.
 - Cost is what these tokens would cost at the paid rate on ai.google.dev (USD 0.30 input, USD 2.50 output per million, read 2026-12-25). The run used the free tier, so nothing was charged.
