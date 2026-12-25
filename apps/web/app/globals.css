@@ -1,30 +1,176 @@
 @import "tailwindcss";
 
-@theme {
-  --color-cream: #fdf8f1;
-  --color-card: #ffffff;
-  --color-ink: #2a1f1a;
-  --color-muted: #7a6a5f;
-  --color-line: #eee3d6;
-  --color-brand: #c2410c;
-  --color-brand-dark: #9a3412;
-  --color-brand-soft: #fff1e6;
-  --color-veg: #15803d;
-  --color-nonveg: #b91c1c;
-  --color-egg: #a16207;
+@theme inline {
+  --font-display: var(--font-display), "Arial Narrow", Impact, sans-serif;
+  --font-sans: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono), "Courier New", ui-monospace, SFMono-Regular, monospace;
+  --font-hand: var(--font-hand), "Comic Sans MS", cursive;
+
+  /* Counter & surface palette */
+  --color-counter: #16382c;
+  --color-counter-deep: #102a21;
+  --color-counter-edge: #0c2119;
+  --color-counter-line: #275343;
+
+  /* Paper stocks */
+  --color-thermal: #f4f6f8;
+  --color-thermal-deep: #e6ebf0;
+  --color-bill-yellow: #f7eea8;
+  --color-bill-yellow-line: #d4c36a;
+  --color-bill-pink: #f6d8d6;
+  --color-bill-pink-line: #d49f9b;
+  --color-kraft: #caa87c;
+  --color-kraft-dark: #8c6b43;
+  --color-board: #1d2521;
+  --color-board-text: #f3f0e4;
+  --color-board-rate: #e8bd4a;
+
+  /* Inks */
+  --color-ink: #121c2b;
+  --color-muted: #4a576a;
+  --color-line: #c2ccd6;
+  --color-stamp: #9e1b42;
+  --color-stamp-dark: #7a1332;
+  --color-stamp-tint: #f8e5ea;
+  --color-ballpoint: #1a4ca6;
+  --color-tape: #e6dab2;
+
+  /* FSSAI food marks */
+  --color-veg: #136f36;
+  --color-nonveg: #b51b1b;
+  --color-egg: #9a5b06;
 }
 
-body {
-  background: var(--color-cream);
-  color: var(--color-ink);
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-counter);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--color-counter);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  .font-hand {
+    font-family: var(--font-hand);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bottle-green laminate counter with fine matte speckle (flat colour + SVG speckle, no gradients) */
+.counter-surface {
+  background-color: var(--color-counter);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='%23ffffff' fill-opacity='0.045'%3E%3Ccircle cx='12' cy='18' r='0.9'/%3E%3Ccircle cx='44' cy='9' r='0.7'/%3E%3Ccircle cx='78' cy='24' r='0.8'/%3E%3Ccircle cx='28' cy='52' r='0.8'/%3E%3Ccircle cx='66' cy='46' r='0.7'/%3E%3Ccircle cx='88' cy='76' r='0.9'/%3E%3Ccircle cx='16' cy='82' r='0.7'/%3E%3Ccircle cx='52' cy='86' r='0.8'/%3E%3C/g%3E%3Cg fill='%23081610' fill-opacity='0.14'%3E%3Ccircle cx='22' cy='31' r='0.9'/%3E%3Ccircle cx='58' cy='22' r='0.8'/%3E%3Ccircle cx='84' cy='54' r='0.7'/%3E%3Ccircle cx='38' cy='72' r='0.9'/%3E%3Ccircle cx='71' cy='89' r='0.8'/%3E%3Ccircle cx='7' cy='62' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* Subtle paper grain for kraft and thermal slips (no gradients) */
+.kraft-paper {
+  background-color: var(--color-kraft);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='%23543b1e' fill-opacity='0.08'%3E%3Crect x='6' y='11' width='4' height='1'/%3E%3Crect x='34' y='23' width='5' height='1'/%3E%3Crect x='18' y='47' width='3' height='1'/%3E%3Crect x='50' y='55' width='4' height='1'/%3E%3Ccircle cx='48' cy='14' r='0.8'/%3E%3Ccircle cx='12' cy='36' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Ruled order pad with pale blue horizontal rules + subtle red-pink left margin rule */
+.pad-ruled {
+  background-color: var(--color-thermal);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='32' viewBox='0 0 4 32'%3E%3Cline x1='0' y1='31.5' x2='4' y2='31.5' stroke='%23c4d1de' stroke-width='1' stroke-opacity='0.6'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* Short, hard paper-on-laminate shadows */
+.shadow-slip {
+  box-shadow: 2px 3px 0px rgba(8, 22, 17, 0.44);
+}
+
+.shadow-slip-lg {
+  box-shadow: 4px 5px 0px rgba(8, 22, 17, 0.5);
+}
+
+.shadow-slip-sm {
+  box-shadow: 1px 2px 0px rgba(8, 22, 17, 0.36);
+}
+
+/* Patchy rubber-stamp ink feel */
+.stamp-ink {
+  position: relative;
+  border-style: solid;
+  border-width: 2px;
+  box-shadow: inset 0 0 0 1px currentColor;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='24' viewBox='0 0 40 24'%3E%3Cg fill='%23f4f6f8' fill-opacity='0.22'%3E%3Ccircle cx='5' cy='4' r='1'/%3E%3Ccircle cx='19' cy='11' r='0.9'/%3E%3Ccircle cx='33' cy='7' r='1.1'/%3E%3Ccircle cx='12' cy='19' r='0.8'/%3E%3Ccircle cx='28' cy='18' r='1'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--color-board-rate);
   outline-offset: 2px;
 }
 
+/* Thermal paper print-out animation */
+@keyframes slip-feed {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slip-feed {
+  animation: slip-feed 180ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+/* Rubber stamp landing animation */
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.45) rotate(-9deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.96) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-4.5deg);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stamp-slam 200ms cubic-bezier(0.18, 0.95, 0.32, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-slip-feed,
+  .animate-stamp-slam {
+    animation: none;
+  }
+
   * {
     /* biome-ignore lint/complexity/noImportantStyles: must win over every animation. */
     animation-duration: 0.01ms !important;
