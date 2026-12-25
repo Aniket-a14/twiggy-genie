@@ -48,7 +48,7 @@ export function ToolStep({ part }: { part: Extract<Part, { kind: 'tool' }> }) {
       <code className="border border-ink/25 bg-thermal-deep px-1.5 py-0.5 text-[11px] font-bold text-ink">
         {part.tool}
       </code>
-      {part.summary && <span className="min-w-0 truncate text-muted">{part.summary}</span>}
+      {part.summary && <span className="min-w-0 text-muted">{part.summary}</span>}
     </div>
   );
 }

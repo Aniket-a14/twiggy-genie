@@ -214,3 +214,35 @@ export function OrderSpikeIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/**
+ * Plain mono spice-heat label for menu sheets and dish slips.
+ */
+export function SpiceMeter({ level, compact = false }: { level: number; compact?: boolean }) {
+  const clamped = Math.max(0, Math.min(5, Math.round(level)));
+  const label =
+    clamped === 0
+      ? 'No heat'
+      : clamped <= 2
+        ? 'Mild'
+        : clamped === 3
+          ? 'Medium spice'
+          : clamped === 4
+            ? 'Hot'
+            : 'Extra hot';
+
+  if (clamped === 0) return null;
+
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center font-mono text-[11px] font-bold whitespace-nowrap',
+        clamped >= 4 ? 'text-nonveg' : clamped === 3 ? 'text-stamp' : 'text-muted',
+      )}
+      title={label}
+    >
+      <span className="sr-only">{`Spice level ${clamped} of 5, ${label}. `}</span>
+      {compact ? `Spice ${clamped}/5` : `${label} (${clamped}/5)`}
+    </span>
+  );
+}

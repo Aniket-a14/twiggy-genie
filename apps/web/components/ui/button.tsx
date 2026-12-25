@@ -9,7 +9,7 @@ const variants = cva(
       variant: {
         primary:
           'border-2 border-stamp-dark bg-stamp text-thermal shadow-slip-sm hover:bg-stamp-dark',
-        brass:
+        yellow:
           'border-2 border-ink bg-bill-yellow text-ink shadow-slip-sm hover:bg-[#efe28c]',
         dark: 'border-2 border-ink bg-board text-board-text shadow-slip-sm hover:bg-counter-deep',
         outline:

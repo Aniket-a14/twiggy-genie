@@ -6,7 +6,7 @@ import { MaskingTape } from '@/components/counter/paper-primitives';
 import { cn } from '@/lib/utils';
 
 interface DishPhotoProps {
-  src: string;
+  src: string | null;
   dishName: string;
   alt?: string;
   caption?: string;
@@ -19,7 +19,8 @@ interface DishPhotoProps {
 
 /**
  * Printed photograph taped or clipped onto counter paper.
- * Falls back gracefully to a hand-lettered dish name on kraft paper if the file is missing.
+ * When a dish has no photograph (such as Paneer Biryani or Sprouts Chaat),
+ * renders an intentional hand-lettered kraft counter card with zero broken image requests.
  */
 export function DishPhoto({
   src,
@@ -40,6 +41,9 @@ export function DishPhoto({
     setFailed(false);
   }, [src]);
 
+  const showFallback = !src || failed;
+  const shortLabel = dishName.replace(/\s*\([^)]*\)/g, '').trim();
+
   return (
     <div
       className={cn(
@@ -56,26 +60,34 @@ export function DishPhoto({
       )}
 
       <div className={cn('relative w-full overflow-hidden bg-kraft', aspectClass)}>
-        {failed ? (
+        {showFallback ? (
           <div
             role="img"
-            aria-label={alt || dishName}
+            aria-label={alt || `${dishName} (no photo available)`}
             className={cn(
-              'kraft-paper flex h-full w-full flex-col items-center justify-center border border-dashed border-kraft-dark/60 text-center text-ink',
+              'kraft-paper relative flex h-full w-full flex-col items-center justify-center border border-dashed border-kraft-dark/75 text-center text-ink',
               compact ? 'p-1' : 'p-3',
             )}
           >
+            {!compact && (
+              <span
+                aria-hidden="true"
+                className="mb-1.5 border border-ink/45 bg-bill-yellow/80 px-1.5 py-0.5 font-mono text-[9px] leading-none font-bold text-ink uppercase"
+              >
+                No photo
+              </span>
+            )}
             <span
               className={cn(
                 'font-hand leading-tight font-bold text-ink',
-                compact ? 'line-clamp-2 text-[10px]' : 'text-lg sm:text-xl',
+                compact ? 'line-clamp-2 text-[9px]' : 'text-base sm:text-lg',
               )}
             >
-              {dishName}
+              {shortLabel}
             </span>
             {!compact && (
-              <span className="mt-1 border-t border-ink/30 pt-0.5 font-mono text-[10px] text-ink/75">
-                COUNTER PRINT
+              <span className="mt-1.5 w-10 border-t border-ink/40 pt-1 font-mono text-[9px] text-ink/75 uppercase">
+                Kitchen card
               </span>
             )}
           </div>

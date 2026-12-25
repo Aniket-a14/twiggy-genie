@@ -1,39 +1,44 @@
 'use client';
 
 import type { Order } from '@twiggy/contracts';
-import {
-  Bike,
-  CheckCircle2,
-  ChefHat,
-  Clock,
-  Compass,
-  Flame,
-  MapPin,
-  PackageCheck,
-  Radio,
-  ReceiptText,
-  Sparkles,
-  XCircle,
-} from 'lucide-react';
-import Image from 'next/image';
+import { Check, Clock, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { DishPhoto } from '@/components/counter/dish-photo';
+import { CounterFooter } from '@/components/counter/footer';
+import {
+  BillRow,
+  OrderSpikeIcon,
+  Perforation,
+  RubberStamp,
+  TornEdge,
+} from '@/components/counter/paper-primitives';
 import { VegMark } from '@/components/genie/veg-mark';
 import { Header } from '@/components/header';
-import { PageEnter } from '@/components/motion/primitives';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/field';
 import { api, message } from '@/lib/api';
 import { dishImage } from '@/lib/art';
 import { cn, rupee } from '@/lib/utils';
 
 const STAGES = [
-  { key: 'PLACED', label: 'Placed', detail: 'Order confirmed', icon: ReceiptText },
-  { key: 'ACCEPTED', label: 'Accepted', detail: 'Kitchen acknowledged', icon: ChefHat },
-  { key: 'PREPARING', label: 'Preparing', detail: 'Fresh on the flame', icon: Flame },
-  { key: 'OUT_FOR_DELIVERY', label: 'On the way', detail: 'Courier en route', icon: Bike },
-  { key: 'DELIVERED', label: 'Delivered', detail: 'Enjoy your meal', icon: PackageCheck },
+  { key: 'PLACED', label: 'Placed', detail: 'Ticket received' },
+  { key: 'ACCEPTED', label: 'Accepted', detail: 'Kitchen confirmed' },
+  { key: 'PREPARING', label: 'Preparing', detail: 'Cooking now' },
+  { key: 'OUT_FOR_DELIVERY', label: 'On the way', detail: 'Rider out' },
+  { key: 'DELIVERED', label: 'Delivered', detail: 'Handed over' },
 ] as const;
+
+const STATUS_STAMP: Record<
+  Order['status'],
+  { label: string; tone: 'stamp' | 'veg' | 'nonveg' | 'ink' }
+> = {
+  PLACED: { label: 'PLACED · COD', tone: 'stamp' },
+  ACCEPTED: { label: 'ACCEPTED', tone: 'stamp' },
+  PREPARING: { label: 'PREPARING', tone: 'stamp' },
+  OUT_FOR_DELIVERY: { label: 'ON THE WAY', tone: 'stamp' },
+  DELIVERED: { label: 'DELIVERED', tone: 'veg' },
+  CANCELLED: { label: 'CANCELLED', tone: 'nonveg' },
+};
 
 const stageTime = (order: Order, stage: string) => {
   const entry = order.history.find((h) => h.status === stage);
@@ -41,133 +46,125 @@ const stageTime = (order: Order, stage: string) => {
   return new Date(entry.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 };
 
-function OrderCard({
+function OrderTicket({
   order,
-  live,
+  onSpike,
   onCancel,
 }: {
   order: Order;
-  live: boolean;
-  onCancel: (id: string) => void;
+  onSpike: boolean;
+  onCancel: (id: string) => Promise<void>;
 }) {
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+
   const stageIdx = STAGES.findIndex((s) => s.key === order.status);
   const cancelled = order.status === 'CANCELLED';
-  const progressPct = cancelled || stageIdx < 0 ? 0 : (stageIdx / (STAGES.length - 1)) * 100;
+  const stamp = STATUS_STAMP[order.status];
+  const paperTone = cancelled ? 'pink' : 'thermal';
+
+  async function confirmCancel() {
+    setCancelling(true);
+    try {
+      await onCancel(order.order_id);
+    } finally {
+      setCancelling(false);
+      setConfirmingCancel(false);
+    }
+  }
 
   return (
-    <article
-      className={cn(
-        'overflow-hidden rounded-3xl border bg-card shadow-[0_14px_40px_-28px_rgba(26,20,16,0.28)]',
-        live ? 'border-brass/65 ring-1 ring-brass/25' : 'border-line',
-      )}
-    >
-      {/* Top status bar */}
+    <article className="shadow-slip-lg">
+      <TornEdge position="top" tone={paperTone} />
       <div
         className={cn(
-          'flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5',
-          live ? 'border-obsidian-line bg-obsidian text-cream' : 'border-line bg-cream/65 text-ink',
+          'overflow-x-clip border-x px-4 pt-3 pb-5 sm:px-7 sm:pt-4 sm:pb-6',
+          cancelled ? 'border-nonveg/40 bg-bill-pink' : 'border-ink/25 bg-thermal',
         )}
       >
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            {live && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-white uppercase">
-                <Radio className="size-3 animate-pulse" aria-hidden />
-                Live Tracking
-              </span>
+        {/* Punch hole (for spike) + real ticket header bar */}
+        <div className="flex flex-col items-center">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'mb-2.5 size-3.5 rounded-full border bg-counter',
+              onSpike ? 'border-ink ring-2 ring-ink/30' : 'border-ink/35',
             )}
-            {order.status === 'DELIVERED' && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-veg/15 px-2.5 py-0.5 text-xs font-semibold text-veg">
-                <CheckCircle2 className="size-3.5" aria-hidden />
-                Delivered
-              </span>
-            )}
-            {cancelled && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-nonveg/12 px-2.5 py-0.5 text-xs font-semibold text-nonveg">
-                <XCircle className="size-3.5" aria-hidden />
-                Cancelled
-              </span>
-            )}
-            <span className={cn('font-mono text-[11px]', live ? 'text-cream/60' : 'text-muted')}>
-              #{order.order_id.slice(0, 8)}
-            </span>
+          />
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 border-y-2 border-ink py-1.5 font-mono text-[11px] font-bold text-ink">
+            <span>ORDER ID {order.order_id.slice(0, 8).toUpperCase()}</span>
+            <span>{onSpike ? 'FILED ON SPIKE' : 'LIVE KITCHEN TICKET'}</span>
           </div>
-          <Link
-            href={`/restaurants/${order.restaurant.id}`}
-            className={cn(
-              'mt-1 block font-display text-xl font-semibold hover:underline',
-              live ? 'text-cream' : 'text-ink',
-            )}
-          >
-            {order.restaurant.name}
-          </Link>
         </div>
 
-        <div className="text-right">
-          <p
-            className={cn(
-              'tabular-nums font-display text-xl font-bold',
-              live ? 'text-brass-bright' : 'text-ink',
-            )}
-          >
-            {rupee(order.total)}
-          </p>
-          <p className={cn('text-xs', live ? 'text-cream/70' : 'text-muted')}>
-            {live ? `ETA ~${order.eta_minutes} min · COD` : 'Cash on delivery'}
-          </p>
-        </div>
-      </div>
+        {/* Restaurant, Status Stamp & Total */}
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <Link
+              href={`/restaurants/${order.restaurant.id}`}
+              className="block font-display text-3xl leading-none font-extrabold text-ink hover:text-stamp"
+            >
+              {order.restaurant.name}
+            </Link>
+            <p className="font-mono text-xs text-muted">
+              {!onSpike ? `ETA ~${order.eta_minutes} min · Cash on delivery` : 'Cash on delivery'}
+            </p>
+          </div>
 
-      <div className="space-y-5 p-5">
-        {/* Live 5-Stage Journey */}
+          <div className="flex flex-wrap items-center gap-3 sm:flex-col sm:items-end sm:gap-1.5">
+            <RubberStamp tone={stamp.tone} rotate="-3deg">
+              {stamp.label}
+            </RubberStamp>
+            <p className="font-mono text-xl font-bold text-ink tabular-nums">
+              {rupee(order.total)}
+            </p>
+          </div>
+        </div>
+
+        {/* Step-by-step stamped delivery status */}
         {!cancelled && (
-          <div className="space-y-3">
-            <div className="relative hidden h-1.5 w-full overflow-hidden rounded-full bg-cream-deep sm:block">
-              <div
-                style={{ width: `${Math.max(8, progressPct)}%` }}
-                className="h-full rounded-full bg-gradient-to-r from-brass to-brand transition-all duration-500"
-              />
-            </div>
-
-            <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
+          <div className="mt-4">
+            <p className="mb-2 font-mono text-[11px] font-bold text-muted uppercase">
+              Delivery stages
+            </p>
+            <ol className="grid grid-cols-1 gap-1.5 sm:grid-cols-5">
               {STAGES.map((stage, index) => {
                 const reached = index <= stageIdx;
                 const current = stage.key === order.status;
-                const Icon = stage.icon;
                 const time = stageTime(order, stage.key);
+
                 return (
                   <li
                     key={stage.key}
                     aria-current={current ? 'step' : undefined}
                     className={cn(
-                      'flex flex-col items-center rounded-2xl border p-2 text-center transition-colors sm:p-2.5',
+                      'flex items-center justify-between gap-2 rounded-[2px] border px-2.5 py-2 font-mono text-xs sm:flex-col sm:items-start sm:justify-start sm:gap-1',
                       current
-                        ? 'border-brand/50 bg-brand-tint/65 text-brand-dark'
+                        ? 'border-2 border-stamp bg-stamp-tint text-stamp'
                         : reached
-                          ? 'border-brass/35 bg-brass-soft/55 text-ink'
-                          : 'border-line/70 bg-cream/35 text-muted',
+                          ? 'border-veg/70 bg-bill-yellow/65 text-ink'
+                          : 'border-dashed border-ink/30 bg-thermal-deep/45 text-muted',
                     )}
                   >
-                    <span
-                      className={cn(
-                        'flex size-7 items-center justify-center rounded-full sm:size-8',
-                        current
-                          ? 'bg-brand text-white shadow-sm'
-                          : reached
-                            ? 'bg-obsidian text-brass-bright'
-                            : 'bg-cream-deep text-muted',
-                      )}
-                    >
-                      <Icon className="size-3.5 sm:size-4" aria-hidden />
-                    </span>
-                    <span className="mt-1.5 text-[10px] leading-tight font-semibold sm:text-xs">
-                      {stage.label}
-                    </span>
-                    {time && (
-                      <span className="mt-0.5 hidden font-mono text-[10px] text-muted sm:block">
-                        {time}
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'inline-flex size-4 shrink-0 items-center justify-center border text-[10px] font-bold',
+                          current
+                            ? 'border-stamp bg-stamp text-thermal'
+                            : reached
+                              ? 'border-veg bg-thermal text-veg'
+                              : 'border-ink/35 bg-thermal text-muted',
+                        )}
+                      >
+                        {reached ? <Check className="size-3 stroke-[3]" /> : ''}
                       </span>
-                    )}
+                      <span className="font-bold">{stage.label}</span>
+                    </div>
+                    <span className="text-[11px] tabular-nums opacity-85">
+                      {time ?? (reached ? stage.detail : 'Pending')}
+                    </span>
                   </li>
                 );
               })}
@@ -175,76 +172,126 @@ function OrderCard({
           </div>
         )}
 
-        {/* Ordered Dishes with Blender thumbnails */}
-        <ul className="space-y-2 border-t border-line/80 pt-4">
-          {order.items.map((item) => (
-            <li
-              key={item.dish_id}
-              className="flex items-center gap-3 rounded-xl bg-cream/45 px-3 py-2"
-            >
-              <Image
-                src={dishImage(item.name)}
-                alt=""
-                width={44}
-                height={44}
-                unoptimized
-                className="size-11 shrink-0 rounded-lg bg-obsidian object-cover"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <VegMark type={item.veg_type} />
-                  <p className="truncate text-sm font-medium text-ink">
-                    {item.quantity} × {item.name}
-                  </p>
-                </div>
-                {item.allergens.length > 0 && (
-                  <p className="text-[11px] text-muted">
-                    Allergens: {item.allergens.join(', ').replaceAll('_', ' ')}
-                  </p>
-                )}
-              </div>
-              <span className="tabular-nums text-sm font-semibold text-ink">
-                {rupee(item.line_total)}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {cancelled && (
+          <div className="mt-4 rounded-[2px] border border-nonveg/60 bg-thermal/80 px-3 py-2 font-mono text-xs text-nonveg">
+            <span className="font-bold">Cancelled</span>
+            {stageTime(order, 'CANCELLED') && (
+              <span className="tabular-nums"> at {stageTime(order, 'CANCELLED')}</span>
+            )}
+          </div>
+        )}
 
-        {/* Itemized charges + metadata */}
-        <div className="grid gap-3 border-t border-dashed border-line pt-4 text-xs sm:grid-cols-2">
-          <div className="space-y-1.5 text-muted">
-            <p className="flex items-start gap-1.5">
-              <MapPin className="mt-0.5 size-3.5 shrink-0 text-brass" aria-hidden />
-              <span>{order.delivery_address}</span>
-            </p>
-            <p className="flex items-center gap-1.5">
-              <Clock className="size-3.5 shrink-0 text-brass" aria-hidden />
-              <span>Placed {new Date(order.placed_at).toLocaleString('en-IN')}</span>
-            </p>
+        <Perforation
+          bleedClass="-mx-4 sm:-mx-7"
+          lineClass={cancelled ? 'border-nonveg/35' : 'border-ink/30'}
+        />
+
+        {/* Ruled Dish List */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between border-b border-ink/40 pb-1 font-mono text-[10px] font-bold text-ink/75 uppercase">
+            <span>Items ordered</span>
+            <span>Amount</span>
           </div>
 
-          <dl className="space-y-1 sm:text-right">
-            <div className="flex justify-between gap-4 text-muted sm:justify-end">
-              <dt>Food</dt>
-              <dd className="tabular-nums">{rupee(order.subtotal)}</dd>
-            </div>
-            <div className="flex justify-between gap-4 text-muted sm:justify-end">
-              <dt>Delivery &amp; Tax</dt>
-              <dd className="tabular-nums">
-                {rupee(order.delivery_fee)} + {rupee(order.tax)}
-              </dd>
-            </div>
-          </dl>
+          <ul className="divide-y divide-dashed divide-ink/30">
+            {order.items.map((item) => (
+              <li key={item.dish_id} className="flex items-start gap-2.5 py-2">
+                <DishPhoto
+                  src={dishImage(item.name)}
+                  dishName={item.name}
+                  alt=""
+                  compact
+                  aspectClass="aspect-square"
+                  className="size-11 shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-1.5">
+                    <VegMark type={item.veg_type} className="mt-0.5" />
+                    <p className="text-sm leading-tight font-bold text-ink">
+                      {item.quantity} × {item.name}
+                    </p>
+                  </div>
+                  {item.allergens.length > 0 && (
+                    <p className="mt-0.5 font-mono text-[11px] text-nonveg">
+                      Allergens: {item.allergens.join(', ').replaceAll('_', ' ')}
+                    </p>
+                  )}
+                </div>
+                <span className="shrink-0 font-mono text-sm font-bold text-ink tabular-nums">
+                  {rupee(item.line_total)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
 
+        {/* Dot-leader Bill Summary */}
+        <div className="mt-3 space-y-1 border-t border-dashed border-ink/40 pt-2.5">
+          <BillRow label="Food" value={rupee(order.subtotal)} muted />
+          <BillRow label="Delivery" value={rupee(order.delivery_fee)} muted />
+          <BillRow label="Tax" value={rupee(order.tax)} muted />
+          <div className="border-t-2 border-double border-ink pt-2">
+            <BillRow label="TOTAL (CASH ON DELIVERY)" value={rupee(order.total)} bold />
+          </div>
+        </div>
+
+        {/* Address & Placed Timestamp */}
+        <div className="mt-3.5 space-y-1 border-t border-dashed border-ink/30 pt-3 font-mono text-xs text-muted">
+          <p className="flex items-start gap-1.5">
+            <MapPin className="mt-0.5 size-3.5 shrink-0 text-ink" aria-hidden="true" />
+            <span>{order.delivery_address}</span>
+          </p>
+          <p className="flex items-center gap-1.5">
+            <Clock className="size-3.5 shrink-0 text-ink" aria-hidden="true" />
+            <span>Placed {new Date(order.placed_at).toLocaleString('en-IN')}</span>
+          </p>
+        </div>
+
+        {/* Cancel Order with Confirmation */}
         {order.can_cancel && (
-          <div className="flex justify-end border-t border-line/70 pt-3">
-            <Button size="small" variant="danger" onClick={() => onCancel(order.order_id)}>
-              Cancel order
-            </Button>
+          <div className="mt-4 border-t border-ink/30 pt-3.5">
+            {confirmingCancel ? (
+              <section
+                aria-label="Confirm order cancellation"
+                className="rounded-[2px] border-2 border-nonveg bg-bill-pink p-3.5 shadow-slip-sm"
+              >
+                <p className="font-display text-xl leading-tight font-extrabold text-ink uppercase">
+                  Cancel this ticket?
+                </p>
+                <p className="mt-1 font-mono text-xs text-ink/90">
+                  Cancel your {rupee(order.total)} order from {order.restaurant.name}. This cannot
+                  be undone.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    size="small"
+                    variant="danger"
+                    disabled={cancelling}
+                    onClick={confirmCancel}
+                  >
+                    {cancelling ? 'Cancelling…' : 'Yes, cancel order'}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="outline"
+                    disabled={cancelling}
+                    onClick={() => setConfirmingCancel(false)}
+                  >
+                    Keep order
+                  </Button>
+                </div>
+              </section>
+            ) : (
+              <div className="flex justify-end">
+                <Button size="small" variant="danger" onClick={() => setConfirmingCancel(true)}>
+                  Cancel order
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
+      <TornEdge position="bottom" tone={paperTone} />
     </article>
   );
 }
@@ -282,106 +329,136 @@ export function OrdersClient() {
     orders?.filter((o) => o.status === 'DELIVERED' || o.status === 'CANCELLED') ?? [];
 
   return (
-    <div className="surface-parchment min-h-dvh pb-12">
+    <div className="counter-surface flex min-h-dvh flex-col text-ink">
       <Header />
-      <PageEnter>
-        <main className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8" aria-live="polite">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="font-mono text-[11px] font-semibold tracking-widest text-brass uppercase">
-                Live Kitchen Telemetry
-              </p>
-              <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                Your orders
-              </h1>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/explore"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-4 text-xs font-semibold text-ink hover:border-brass"
-              >
-                <Compass className="size-3.5 text-brass" aria-hidden />
-                Explore kitchens
-              </Link>
-              <Link
-                href="/"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-dark"
-              >
-                <Sparkles className="size-3.5" aria-hidden />
-                New order with Genie
-              </Link>
+
+      <main
+        className="mx-auto w-full max-w-4xl flex-1 space-y-7 px-3 py-6 sm:px-6 sm:py-8"
+        aria-live="polite"
+      >
+        {/* Top Counter Heading Strip */}
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-counter-line pb-4 text-board-text">
+          <div>
+            <h1 className="font-display text-4xl leading-none font-extrabold tracking-wide uppercase sm:text-5xl">
+              Your orders
+            </h1>
+            <p className="mt-1 font-mono text-xs text-board-text/80">
+              Live kitchen tickets update here step by step. Finished tickets go on the spike.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/explore"
+              className="inline-flex h-9 items-center rounded-[2px] border border-board-text/45 bg-counter-deep px-3.5 font-mono text-xs font-bold text-board-text hover:border-board-rate"
+            >
+              Browse restaurants
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center rounded-[2px] border-2 border-stamp-dark bg-stamp px-3.5 font-mono text-xs font-bold text-thermal shadow-slip-sm hover:bg-stamp-dark"
+            >
+              Order with Genie
+            </Link>
+          </div>
+        </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="rounded-[2px] border-2 border-nonveg bg-bill-pink px-4 py-3 font-mono text-xs font-bold text-nonveg shadow-slip"
+          >
+            {error}
+          </p>
+        )}
+
+        {/* Loading state */}
+        {!orders && !error && (
+          <div className="space-y-5" aria-busy="true">
+            <div className="h-56 rounded-[2px] border border-ink/25 bg-thermal/90 p-5 shadow-slip">
+              <div className="h-6 w-1/3 bg-thermal-deep" />
+              <div className="mt-4 h-16 w-full bg-thermal-deep" />
+              <div className="mt-4 h-12 w-full bg-thermal-deep" />
             </div>
           </div>
+        )}
 
-          {error && (
-            <p
-              role="alert"
-              className="rounded-2xl border border-nonveg/35 bg-nonveg/8 px-4 py-3 text-sm font-medium text-nonveg"
-            >
-              {error}
-            </p>
-          )}
-
-          {!orders && !error && (
-            <div className="space-y-4">
-              <div className="h-56 animate-pulse rounded-3xl border border-line bg-card" />
-              <div className="h-40 animate-pulse rounded-3xl border border-line bg-card/70" />
-            </div>
-          )}
-
-          {orders?.length === 0 && (
-            <Card className="space-y-4 py-14 text-center">
-              <span className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-line bg-cream text-brass">
-                <ReceiptText className="size-6" aria-hidden />
-              </span>
-              <div className="space-y-1">
-                <p className="font-display text-2xl font-semibold text-ink">No orders yet</p>
-                <p className="mx-auto max-w-sm text-sm text-muted">
-                  Once you confirm an order with Genie, live kitchen and courier stages stream here
-                  automatically.
-                </p>
+        {/* Empty state */}
+        {orders?.length === 0 && (
+          <div className="mx-auto max-w-lg shadow-slip-lg">
+            <TornEdge position="top" tone="thermal" />
+            <div className="border-x border-ink/25 bg-thermal px-6 py-8 text-center">
+              <div className="flex justify-center">
+                <OrderSpikeIcon className="h-14 w-10" />
               </div>
-              <div className="flex justify-center gap-3 pt-1">
+              <h2 className="mt-3 font-display text-3xl font-extrabold text-ink uppercase">
+                No orders yet
+              </h2>
+              <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
+                Once you confirm a bill with Genie, your kitchen ticket prints here and updates as
+                the kitchen prepares and sends it.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                 <Link
                   href="/"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark"
+                  className="inline-flex h-9 items-center rounded-[2px] border-2 border-stamp-dark bg-stamp px-4 font-mono text-xs font-bold text-thermal shadow-slip-sm hover:bg-stamp-dark"
                 >
-                  <Sparkles className="size-4" aria-hidden />
                   Chat with Genie
                 </Link>
                 <Link
                   href="/explore"
-                  className="inline-flex h-10 items-center rounded-full border border-line bg-card px-5 text-sm font-semibold text-ink hover:border-brass"
+                  className="inline-flex h-9 items-center rounded-[2px] border border-ink/45 bg-thermal px-4 font-mono text-xs font-bold text-ink shadow-slip-sm hover:bg-bill-yellow"
                 >
-                  Browse kitchens
+                  Browse restaurants
                 </Link>
               </div>
-            </Card>
-          )}
+            </div>
+            <TornEdge position="bottom" tone="thermal" />
+          </div>
+        )}
 
-          {activeOrders.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="font-mono text-xs font-semibold tracking-widest text-brand uppercase">
-                In Progress ({activeOrders.length})
+        {/* Active Kitchen Tickets */}
+        {activeOrders.length > 0 && (
+          <section className="space-y-5" aria-labelledby="active-orders-heading">
+            <div className="flex items-center justify-between">
+              <h2
+                id="active-orders-heading"
+                className="font-display text-2xl leading-none font-extrabold text-board-rate uppercase"
+              >
+                On the counter ({activeOrders.length})
               </h2>
-              {activeOrders.map((order) => (
-                <OrderCard key={order.order_id} order={order} live onCancel={cancel} />
-              ))}
-            </section>
-          )}
+            </div>
+            {activeOrders.map((order) => (
+              <OrderTicket key={order.order_id} order={order} onSpike={false} onCancel={cancel} />
+            ))}
+          </section>
+        )}
 
-          {pastOrders.length > 0 && (
-            <section className="space-y-4">
-              <h2 className="font-mono text-xs font-semibold tracking-widest text-muted uppercase">
-                Order History ({pastOrders.length})
-              </h2>
-              {pastOrders.map((order) => (
-                <OrderCard key={order.order_id} order={order} live={false} onCancel={cancel} />
-              ))}
-            </section>
-          )}
-        </main>
-      </PageEnter>
+        {/* Delivered & Cancelled Tickets on the Spike */}
+        {pastOrders.length > 0 && (
+          <section className="space-y-5" aria-labelledby="spike-orders-heading">
+            <div className="kraft-paper flex items-center gap-3 rounded-[2px] border border-kraft-dark/70 px-4 py-3 text-ink shadow-slip">
+              <OrderSpikeIcon className="h-10 w-8" />
+              <div>
+                <h2
+                  id="spike-orders-heading"
+                  className="font-display text-2xl leading-none font-extrabold uppercase"
+                >
+                  On the spike ({pastOrders.length})
+                </h2>
+                <p className="mt-0.5 font-mono text-xs text-ink/80">
+                  Delivered and cancelled tickets filed here.
+                </p>
+              </div>
+            </div>
+
+            {pastOrders.map((order) => (
+              <OrderTicket key={order.order_id} order={order} onSpike onCancel={cancel} />
+            ))}
+          </section>
+        )}
+      </main>
+
+      <CounterFooter />
     </div>
   );
 }

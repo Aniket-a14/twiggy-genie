@@ -15,7 +15,7 @@ export default function NotFound() {
           </div>
           <h1 className="mt-3 font-display text-4xl font-extrabold uppercase">No slip here</h1>
           <p className="mt-2 text-sm text-muted">
-            That page is not on this counter. Go back to Genie or check the rate card.
+            That page is not on this counter. Go back to Genie or browse restaurants.
           </p>
           <Perforation bleedClass="-mx-6" />
           <div className="mt-2 flex flex-wrap gap-2.5">
@@ -29,7 +29,7 @@ export default function NotFound() {
               href="/explore"
               className="inline-flex h-9 items-center rounded-[2px] border border-ink/45 bg-thermal px-4 font-mono text-xs font-bold text-ink shadow-slip-sm hover:bg-bill-yellow"
             >
-              Open rate card
+              Browse restaurants
             </Link>
           </div>
         </div>

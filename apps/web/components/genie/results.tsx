@@ -4,9 +4,8 @@ import type { MenuResponse, Order, SearchResponse } from '@twiggy/contracts';
 import { ArrowRight, Plus, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { DishPhoto } from '@/components/counter/dish-photo';
-import { RubberStamp, TornEdge } from '@/components/counter/paper-primitives';
+import { RubberStamp, SpiceMeter, TornEdge } from '@/components/counter/paper-primitives';
 import { VegMark } from '@/components/genie/veg-mark';
-import { SpiceMeter } from '@/components/motion/primitives';
 import { Button } from '@/components/ui/button';
 import { dishImage } from '@/lib/art';
 import type { Part } from '@/lib/use-chat';
@@ -141,7 +140,7 @@ export function Results({ part, onAdd }: { part: Extract<Part, { kind: 'result' 
               href="/orders"
               className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-ink bg-bill-yellow px-3 font-mono text-xs font-bold text-ink shadow-slip-sm hover:bg-[#efe28c]"
             >
-              Track on spike
+              Track order
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
           </div>

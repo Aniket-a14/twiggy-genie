@@ -51,14 +51,14 @@ export function CartPanel({ cart, error, busy, onQuantity, onClear, onCheckout }
           </div>
           <p className="font-hand text-lg font-bold text-ballpoint">Nothing on the bill yet.</p>
           <p className="text-xs leading-relaxed text-ink/80">
-            Ask Genie for what you want, or add dishes from the rate card. Items and totals write
+            Ask Genie for what you want, or add dishes from Explore. Items and totals write
             themselves here.
           </p>
           <Link
             href="/explore"
             className="inline-flex h-8 items-center rounded-[2px] border border-ink/50 bg-thermal px-3 font-mono text-xs font-bold text-ink shadow-slip-sm hover:bg-white"
           >
-            Open rate card
+            Browse restaurants
           </Link>
           {alert}
         </div>

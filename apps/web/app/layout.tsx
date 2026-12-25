@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Barlow_Condensed, Courier_Prime, Kalam, Mukta } from 'next/font/google';
 import type { ReactNode } from 'react';
-import { MotionProvider } from '@/components/motion/primitives';
 import './globals.css';
 
 const barlowCondensed = Barlow_Condensed({
@@ -51,7 +50,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${barlowCondensed.variable} ${courierPrime.variable} ${kalam.variable} ${mukta.variable}`}
     >
       <body className="min-h-dvh antialiased selection:bg-bill-yellow selection:text-ink">
-        <MotionProvider>{children}</MotionProvider>
+        {children}
       </body>
     </html>
   );

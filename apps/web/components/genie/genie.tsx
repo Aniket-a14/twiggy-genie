@@ -77,6 +77,15 @@ export function Genie({
     }
   }, [autoCheckout, cart, send]);
 
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setHistoryOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [historyOpen]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when turns, confirmation, or mobile bill dock change.
   useEffect(() => {
     const id = requestAnimationFrame(() => {
@@ -208,7 +217,7 @@ export function Genie({
           href="/explore"
           className="flex items-center justify-center rounded-[2px] border border-board-text/35 bg-board px-3 py-1.5 font-bold text-board-text hover:border-board-rate"
         >
-          Open rate card
+          Browse restaurants
         </Link>
         <Link
           href="/credits"
@@ -237,8 +246,8 @@ export function Genie({
         <main className="flex min-w-0 flex-1 flex-col p-2 sm:p-3.5">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-2 border-ink bg-thermal shadow-slip-lg">
             {/* Clipboard / Pad Metal Binding Strip */}
-            <div className="flex items-center justify-between gap-2 border-b-2 border-ink bg-board px-3 py-2 text-board-text sm:px-4">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex flex-col gap-1.5 border-b-2 border-ink bg-board px-3 py-2 text-board-text sm:flex-row sm:items-center sm:justify-between sm:px-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-start">
                 <span
                   className={cn(
                     'shrink-0 border px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold uppercase',
@@ -251,14 +260,56 @@ export function Genie({
                 >
                   {padStatus}
                 </span>
-                <p className="truncate font-mono text-[11px] text-board-text/85">
-                  {profile
-                    ? `${profile.city} · ${profile.diet.toUpperCase()}${profile.budget ? ` · CAP ${rupee(profile.budget)}` : ''}`
-                    : 'WAITER ORDER PAD'}
-                </p>
+
+                <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen(true)}
+                    aria-label="Open past chats"
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] border border-board-text/40 bg-counter px-2 font-mono text-[11px] font-bold text-board-text hover:border-board-rate"
+                  >
+                    <History className="size-3" aria-hidden="true" />
+                    <span>Past chats</span>
+                  </button>
+                </div>
+
+                {/* Active khata rules — wraps cleanly, never truncates diet, allergens, or budget */}
+                {profile ? (
+                  <div className="flex w-full flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] text-board-text/90 sm:w-auto">
+                    <span className="whitespace-nowrap">{profile.city}</span>
+                    <span aria-hidden="true" className="text-board-text/45">
+                      ·
+                    </span>
+                    <span className="whitespace-nowrap font-bold text-board-text">
+                      {profile.diet.toUpperCase()}
+                    </span>
+                    {profile.allergens.length > 0 && (
+                      <>
+                        <span aria-hidden="true" className="text-board-text/45">
+                          ·
+                        </span>
+                        <span className="text-bill-pink">
+                          No {profile.allergens.join(', ').replaceAll('_', ' ')}
+                        </span>
+                      </>
+                    )}
+                    {profile.budget !== null && (
+                      <>
+                        <span aria-hidden="true" className="text-board-text/45">
+                          ·
+                        </span>
+                        <span className="whitespace-nowrap font-bold text-board-rate tabular-nums">
+                          Cap {rupee(profile.budget)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <p className="font-mono text-[11px] text-board-text/85">WAITER ORDER PAD</p>
+                )}
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
                 <button
                   type="button"
                   onClick={() => setHistoryOpen(true)}
@@ -266,26 +317,31 @@ export function Genie({
                   className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] border border-board-text/40 bg-counter px-2 font-mono text-[11px] font-bold text-board-text hover:border-board-rate xl:hidden"
                 >
                   <History className="size-3" aria-hidden="true" />
-                  <span>Slips</span>
+                  <span>Past chats</span>
                 </button>
                 <Link
                   href="/explore"
-                  className="hidden h-7 items-center rounded-[2px] border border-board-text/40 bg-counter px-2.5 font-mono text-[11px] font-bold text-board-text hover:border-board-rate sm:inline-flex"
+                  className="inline-flex h-7 items-center rounded-[2px] border border-board-text/40 bg-counter px-2.5 font-mono text-[11px] font-bold text-board-text hover:border-board-rate"
                 >
-                  Rate card
+                  Restaurants
                 </Link>
               </div>
             </div>
 
             {/* Mobile / Tablet Order Spike Drawer */}
             {historyOpen && (
-              <div className="fixed inset-0 z-50 flex bg-[#0a1c15]/80 xl:hidden">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Past chats"
+                className="fixed inset-0 z-50 flex bg-[#0a1c15]/80 xl:hidden"
+              >
                 <div className="relative h-full w-72 max-w-[85vw] border-r-2 border-counter-edge bg-counter-deep shadow-slip-lg">
                   <button
                     type="button"
                     onClick={() => setHistoryOpen(false)}
                     aria-label="Close past chats"
-                    className="absolute top-3 right-3 rounded-[2px] border border-board-text/30 p-1 text-board-text hover:border-board-rate"
+                    className="absolute top-3 right-3 cursor-pointer rounded-[2px] border border-board-text/30 p-1 text-board-text hover:border-board-rate"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>
@@ -507,7 +563,7 @@ export function Genie({
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 maxLength={2000}
-                placeholder="Write what you want (English or Hinglish)…"
+                placeholder="Ask in English or Hinglish…"
                 aria-label="Message to Genie"
               />
               <Button

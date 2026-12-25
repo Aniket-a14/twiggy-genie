@@ -39,22 +39,6 @@
   --color-veg: #136f36;
   --color-nonveg: #b51b1b;
   --color-egg: #9a5b06;
-
-  /* Compatibility aliases for unfinished screens this round */
-  --color-obsidian: #16382c;
-  --color-obsidian-soft: #102a21;
-  --color-obsidian-card: #1d2521;
-  --color-obsidian-line: #275343;
-  --color-cream: #e6ebf0;
-  --color-cream-deep: #d8e0e8;
-  --color-card: #f4f6f8;
-  --color-brand: #9e1b42;
-  --color-brand-dark: #7a1332;
-  --color-brand-soft: #f6d8d6;
-  --color-brand-tint: #f7eea8;
-  --color-brass: #8c6b43;
-  --color-brass-bright: #e8bd4a;
-  --color-brass-soft: #f7eea8;
 }
 
 @layer base {
@@ -95,9 +79,7 @@
 }
 
 /* Bottle-green laminate counter with fine matte speckle (flat colour + SVG speckle, no gradients) */
-.counter-surface,
-.surface-obsidian,
-.surface-parchment {
+.counter-surface {
   background-color: var(--color-counter);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='%23ffffff' fill-opacity='0.045'%3E%3Ccircle cx='12' cy='18' r='0.9'/%3E%3Ccircle cx='44' cy='9' r='0.7'/%3E%3Ccircle cx='78' cy='24' r='0.8'/%3E%3Ccircle cx='28' cy='52' r='0.8'/%3E%3Ccircle cx='66' cy='46' r='0.7'/%3E%3Ccircle cx='88' cy='76' r='0.9'/%3E%3Ccircle cx='16' cy='82' r='0.7'/%3E%3Ccircle cx='52' cy='86' r='0.8'/%3E%3C/g%3E%3Cg fill='%23081610' fill-opacity='0.14'%3E%3Ccircle cx='22' cy='31' r='0.9'/%3E%3Ccircle cx='58' cy='22' r='0.8'/%3E%3Ccircle cx='84' cy='54' r='0.7'/%3E%3Ccircle cx='38' cy='72' r='0.9'/%3E%3Ccircle cx='71' cy='89' r='0.8'/%3E%3Ccircle cx='7' cy='62' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
   background-repeat: repeat;

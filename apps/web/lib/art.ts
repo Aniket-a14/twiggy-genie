@@ -29,7 +29,6 @@ const DISH_SLUGS = new Set([
   'millet-khichdi',
   'mutton-biryani',
   'mysore-masala-dosa',
-  'paneer-biryani',
   'paneer-butter-masala',
   'paneer-tikka-salad',
   'pani-puri',
@@ -41,7 +40,6 @@ const DISH_SLUGS = new Set([
   'rava-upma',
   'rogan-josh',
   'schezwan-fried-rice',
-  'sprouts-chaat',
   'vada-pav',
   'veg-dum-biryani',
   'veg-hakka-noodles',
@@ -62,21 +60,21 @@ const CUISINE_SLUGS = new Set([
 
 export function slugify(value: string): string {
   return value
-    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .replace(/\s*\([^)]*\)/g, '')
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 }
 
-export function dishImage(dishName: string): string {
+export function dishImage(dishName: string): string | null {
   const slug = slugify(dishName);
-  return DISH_SLUGS.has(slug) ? `/art/dishes/${slug}.webp` : '/art/dishes/default.webp';
+  return DISH_SLUGS.has(slug) ? `/art/dishes/${slug}.webp` : null;
 }
 
-export function cuisineImage(cuisine: string): string {
+export function cuisineImage(cuisine: string): string | null {
   const slug = slugify(cuisine);
-  return CUISINE_SLUGS.has(slug) ? `/art/cuisines/${slug}.webp` : '/art/dishes/default.webp';
+  return CUISINE_SLUGS.has(slug) ? `/art/cuisines/${slug}.webp` : null;
 }
 
 /** fromRate is the cheapest dish price in the dataset for that cuisine. */

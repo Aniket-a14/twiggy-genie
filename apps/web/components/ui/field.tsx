@@ -26,12 +26,3 @@ export function Field({
     </label>
   );
 }
-
-export function Card({ className, ...props }: ComponentProps<'div'>) {
-  return (
-    <div
-      className={cn('rounded-[2px] border border-ink/30 bg-thermal p-5 shadow-slip', className)}
-      {...props}
-    />
-  );
-}

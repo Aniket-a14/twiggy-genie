@@ -3,34 +3,90 @@
 import type { SearchResponse } from '@twiggy/contracts';
 import { CITIES } from '@twiggy/contracts/vocabulary';
 import {
+  AlertTriangle,
   ArrowRight,
   ChevronUp,
   Clock,
-  Flame,
   MapPin,
   Plus,
   Search,
-  ShoppingBag,
-  SlidersHorizontal,
-  Sparkles,
+  ShieldAlert,
   Star,
   X,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
+import { DishPhoto } from '@/components/counter/dish-photo';
+import { CounterFooter } from '@/components/counter/footer';
+import {
+  Perforation,
+  RubberStamp,
+  SpiceMeter,
+  TornEdge,
+} from '@/components/counter/paper-primitives';
 import { CartPanel } from '@/components/genie/cart-panel';
 import { VegMark } from '@/components/genie/veg-mark';
 import { Header } from '@/components/header';
-import { PageEnter, SpiceMeter } from '@/components/motion/primitives';
 import { Button } from '@/components/ui/button';
-import { Card, Input } from '@/components/ui/field';
 import { api, message } from '@/lib/api';
-import { cuisineImage, dishImage } from '@/lib/art';
+import { CUISINE_META, cuisineImage, dishImage } from '@/lib/art';
 import { useCart } from '@/lib/use-cart';
 import { useProfile } from '@/lib/use-profile';
 import { cn, rupee } from '@/lib/utils';
+
+const RATING_OPTIONS = [
+  { value: '', label: 'Any' },
+  { value: '4.0', label: '4.0+' },
+  { value: '4.3', label: '4.3+' },
+  { value: '4.5', label: '4.5+' },
+] as const;
+
+const TOTAL_OPTIONS = [
+  { value: '', label: 'Any' },
+  { value: '250', label: 'Under ₹250' },
+  { value: '350', label: 'Under ₹350' },
+  { value: '500', label: 'Under ₹500' },
+] as const;
+
+const ETA_OPTIONS = [
+  { value: '', label: 'Any' },
+  { value: '30', label: '≤ 30 min' },
+  { value: '45', label: '≤ 45 min' },
+] as const;
+
+const SPICE_OPTIONS = [
+  { value: 'any', label: 'Any' },
+  { value: 'mild', label: 'Mild (≤ 2)' },
+  { value: 'spicy', label: 'Spicy (3+)' },
+] as const;
+
+function TickOption({
+  checked,
+  label,
+  onClick,
+}: {
+  checked: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={checked}
+      onClick={onClick}
+      className={cn(
+        'inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border px-2 py-1 font-mono text-xs font-bold transition-colors',
+        checked
+          ? 'border-ink bg-ink text-thermal'
+          : 'border-ink/35 bg-thermal text-ink hover:border-ink hover:bg-bill-yellow/65',
+      )}
+    >
+      <span aria-hidden="true">{checked ? '[✓]' : '[ ]'}</span>
+      <span>{label}</span>
+    </button>
+  );
+}
 
 export function ExploreClient() {
   const router = useRouter();
@@ -81,6 +137,15 @@ export function ExploreClient() {
     return () => window.clearTimeout(timer);
   }, [loadRestaurants]);
 
+  useEffect(() => {
+    if (!cartOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCartOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [cartOpen]);
+
   async function switchCity(nextCity: string) {
     if (!profile || profile.city === nextCity) return;
     setSwitchingCity(true);
@@ -110,215 +175,336 @@ export function ExploreClient() {
     query || cuisine || minRating || maxTotal || maxEta || spiceMode !== 'any' || includeClosed,
   );
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const activeCity = data?.city ?? profile?.city ?? 'Bengaluru';
 
   return (
-    <div className="surface-parchment min-h-dvh pb-24 lg:pb-12">
+    <div className="counter-surface flex min-h-dvh flex-col text-ink">
       <Header />
 
-      {/* Dark editorial city & search banner */}
-      <section className="surface-obsidian border-b border-obsidian-line">
-        <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div className="space-y-1.5">
-              <p className="font-mono text-[11px] font-semibold tracking-widest text-brass-bright uppercase">
-                Curated for your saved diet &amp; allergens
-              </p>
-              <h1 className="font-display text-3xl font-semibold tracking-tight text-cream sm:text-4xl">
-                Explore Kitchens in{' '}
-                <span className="italic text-brass-bright">
-                  {data?.city ?? profile?.city ?? 'India'}
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-3 pt-5 pb-24 sm:px-6 sm:pt-7 lg:pb-14">
+        {/* Top Spread: Painted Enamel Rate Card + Ruled Search & Tick-Box Filter Slip */}
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,410px)_minmax(0,1fr)]">
+          {/* Painted Enamel Rate Card */}
+          <section
+            aria-labelledby="rate-card-title"
+            className="relative rounded-[2px] border-2 border-[#39453e] bg-board p-4 text-board-text shadow-slip-lg sm:p-5"
+          >
+            {/* Corner tacks */}
+            <span
+              aria-hidden="true"
+              className="absolute top-2 left-2 size-2 rounded-full border border-ink bg-board-rate"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute top-2 right-2 size-2 rounded-full border border-ink bg-board-rate"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute bottom-2 left-2 size-2 rounded-full border border-ink bg-board-rate"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute right-2 bottom-2 size-2 rounded-full border border-ink bg-board-rate"
+            />
+
+            <div className="border-b-2 border-board-rate/75 pb-3">
+              <div>
+                <h1
+                  id="rate-card-title"
+                  className="font-display text-3xl leading-none font-extrabold tracking-wide text-board-text uppercase sm:text-4xl"
+                >
+                  Kitchens in {activeCity}
+                </h1>
+                <p className="mt-1.5 font-mono text-xs text-board-rate">
+                  {data
+                    ? `${data.total_restaurants} ${data.total_restaurants === 1 ? 'kitchen' : 'kitchens'} matching your rules`
+                    : 'Checking open kitchens…'}
+                </p>
+              </div>
+
+              {/* City switcher + Ask Genie */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="explore-city"
+                    className="inline-flex items-center gap-1 font-bold text-board-text/85"
+                  >
+                    <MapPin className="size-3.5 text-board-rate" aria-hidden="true" />
+                    City:
+                  </label>
+                  <select
+                    id="explore-city"
+                    aria-label="Switch city"
+                    disabled={switchingCity}
+                    value={profile?.city ?? data?.city ?? 'Bengaluru'}
+                    onChange={(event) => switchCity(event.target.value)}
+                    className="h-8 cursor-pointer rounded-[2px] border border-board-rate/70 bg-counter-deep px-2.5 font-mono text-xs font-bold text-board-text focus:border-board-rate focus:outline-none"
+                  >
+                    {CITIES.map((city) => (
+                      <option key={city} value={city}>
+                        {city}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <Link
+                  href="/"
+                  className="inline-flex h-8 shrink-0 items-center rounded-[2px] border-2 border-stamp-dark bg-stamp px-3 font-mono text-xs font-bold text-thermal shadow-slip-sm hover:bg-stamp-dark"
+                >
+                  Ask Genie
+                </Link>
+              </div>
+            </div>
+
+            {/* Cuisine Rate-Card Rows */}
+            <div className="mt-3 space-y-1.5">
+              <div className="flex items-center justify-between font-mono text-[11px] font-bold text-board-text/75 uppercase">
+                <span>Pick a cuisine</span>
+                <span>Dish rate</span>
+              </div>
+
+              <button
+                type="button"
+                aria-pressed={cuisine === ''}
+                onClick={() => setCuisine('')}
+                className={cn(
+                  'flex w-full cursor-pointer items-center justify-between gap-2 rounded-[2px] border px-2.5 py-2 font-mono text-xs font-bold transition-colors',
+                  cuisine === ''
+                    ? 'border-board-rate bg-bill-yellow text-ink'
+                    : 'border-board-text/20 bg-counter-deep/70 text-board-text hover:border-board-rate/70',
+                )}
+              >
+                <span>{cuisine === '' ? '[✓]' : '[ ]'} All cuisines</span>
+                <span className={cuisine === '' ? 'text-ink/80' : 'text-board-rate'}>
+                  {data ? `${data.available_cuisines.length} types` : '—'}
                 </span>
-              </h1>
-              <p className="text-sm text-cream/75">
-                {data
-                  ? `${data.total_restaurants} kitchens matching your preferences · every dish screened automatically.`
-                  : 'Loading kitchens in your city…'}
-              </p>
+              </button>
+
+              <ul className="divide-y divide-dotted divide-board-text/25">
+                {(data?.available_cuisines ?? []).map((item) => {
+                  const active = cuisine === item;
+                  const meta = CUISINE_META[item];
+                  return (
+                    <li key={item}>
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setCuisine(active ? '' : item)}
+                        className={cn(
+                          'flex w-full cursor-pointer items-center gap-2.5 px-1.5 py-2 text-left font-mono text-xs transition-colors',
+                          active
+                            ? 'bg-bill-yellow font-bold text-ink'
+                            : 'text-board-text hover:bg-counter-deep/80',
+                        )}
+                      >
+                        <DishPhoto
+                          src={cuisineImage(item)}
+                          dishName={item}
+                          alt=""
+                          compact
+                          aspectClass="aspect-square"
+                          className="size-8 shrink-0"
+                        />
+                        <span className="shrink-0 font-bold">
+                          {active ? '[✓]' : '[ ]'} {item}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'min-w-3 flex-1 border-b border-dotted',
+                            active ? 'border-ink/40' : 'border-board-text/30',
+                          )}
+                        />
+                        {meta && (
+                          <span
+                            className={cn(
+                              'shrink-0 font-bold tabular-nums',
+                              active ? 'text-ink' : 'text-board-rate',
+                            )}
+                          >
+                            from {rupee(meta.fromRate)}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
+          </section>
 
-            {/* City selector */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs text-cream/70">
-                <MapPin className="size-3.5 text-brass-bright" aria-hidden />
-                City:
-              </span>
-              <select
-                aria-label="Switch city"
-                disabled={switchingCity}
-                value={profile?.city ?? data?.city ?? 'Bengaluru'}
-                onChange={(event) => switchCity(event.target.value)}
-                className="h-9 cursor-pointer rounded-full border border-brass-bright/40 bg-obsidian-card px-3.5 text-xs font-semibold text-cream focus:border-brass-bright focus:outline-none"
-              >
-                {CITIES.map((city) => (
-                  <option key={city} value={city}>
-                    {city}
-                  </option>
-                ))}
-              </select>
-              <Link
-                href="/"
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-dark"
-              >
-                <Sparkles className="size-3.5" aria-hidden />
-                Ask Genie instead
-              </Link>
-            </div>
-          </div>
+          {/* Ruled Search & Tick-Box Filter Slip */}
+          <section aria-label="Search and filters" className="min-w-0 shadow-slip-lg">
+            <TornEdge position="top" tone="thermal" />
+            <div className="pad-ruled overflow-x-clip border-x border-ink/25 px-4 pt-3 pb-5 sm:px-6 sm:pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-2">
+                <h2 className="font-display text-2xl leading-none font-extrabold text-ink uppercase">
+                  Search &amp; Filter Slip
+                </h2>
+                {hasFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] border border-ink bg-bill-yellow px-2.5 font-mono text-xs font-bold text-ink shadow-slip-sm hover:bg-[#efe28c]"
+                  >
+                    <X className="size-3" aria-hidden="true" />
+                    Clear filters
+                  </button>
+                )}
+              </div>
 
-          {/* Search & quick filter strip */}
-          <div className="grid gap-2.5 sm:grid-cols-[1fr_auto_auto_auto_auto]">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-cream/55"
-                aria-hidden
-              />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search biryani, dosa, paneer, or restaurant name…"
-                aria-label="Search restaurants or dishes"
-                className="border-obsidian-line bg-obsidian-card pl-10 text-cream placeholder:text-cream/45 focus:border-brass-bright"
-              />
-            </div>
-
-            <select
-              aria-label="Minimum rating"
-              value={minRating}
-              onChange={(event) => setMinRating(event.target.value)}
-              className="h-11 cursor-pointer rounded-xl border border-obsidian-line bg-obsidian-card px-3 text-xs font-medium text-cream focus:border-brass-bright focus:outline-none"
-            >
-              <option value="">Any rating</option>
-              <option value="4.0">★ 4.0+</option>
-              <option value="4.3">★ 4.3+</option>
-              <option value="4.5">★ 4.5+</option>
-            </select>
-
-            <select
-              aria-label="Maximum delivered price"
-              value={maxTotal}
-              onChange={(event) => setMaxTotal(event.target.value)}
-              className="h-11 cursor-pointer rounded-xl border border-obsidian-line bg-obsidian-card px-3 text-xs font-medium text-cream focus:border-brass-bright focus:outline-none"
-            >
-              <option value="">Any total ₹</option>
-              <option value="250">Under ₹250</option>
-              <option value="350">Under ₹350</option>
-              <option value="500">Under ₹500</option>
-            </select>
-
-            <select
-              aria-label="Maximum delivery time"
-              value={maxEta}
-              onChange={(event) => setMaxEta(event.target.value)}
-              className="h-11 cursor-pointer rounded-xl border border-obsidian-line bg-obsidian-card px-3 text-xs font-medium text-cream focus:border-brass-bright focus:outline-none"
-            >
-              <option value="">Any ETA</option>
-              <option value="30">≤ 30 min</option>
-              <option value="45">≤ 45 min</option>
-            </select>
-
-            <select
-              aria-label="Spice level"
-              value={spiceMode}
-              onChange={(event) => setSpiceMode(event.target.value as 'any' | 'spicy' | 'mild')}
-              className="h-11 cursor-pointer rounded-xl border border-obsidian-line bg-obsidian-card px-3 text-xs font-medium text-cream focus:border-brass-bright focus:outline-none"
-            >
-              <option value="any">Any spice</option>
-              <option value="spicy">Spicy (3+)</option>
-              <option value="mild">Mild (≤ 2)</option>
-            </select>
-          </div>
-        </div>
-      </section>
-
-      <PageEnter className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        {/* Visual Cuisine Filter Rail */}
-        <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted uppercase">
-              <SlidersHorizontal className="size-3.5 text-brass" aria-hidden />
-              <span>Filter by cuisine</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-muted">
-                <input
-                  type="checkbox"
-                  checked={includeClosed}
-                  onChange={(event) => setIncludeClosed(event.target.checked)}
-                  className="accent-brand"
-                />
-                Show closed kitchens
-              </label>
-              {hasFilters && (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-cream-deep px-2.5 py-1 text-xs font-semibold text-ink hover:bg-brass-soft"
-                >
-                  <X className="size-3" aria-hidden />
-                  Clear filters
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex gap-2.5 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => setCuisine('')}
-              className={cn(
-                'flex h-16 shrink-0 cursor-pointer items-center gap-2.5 rounded-2xl border px-4 text-sm font-semibold transition-all',
-                cuisine === ''
-                  ? 'border-brand bg-obsidian text-brass-bright shadow-md'
-                  : 'border-line bg-card text-ink hover:border-brass',
-              )}
-            >
-              <Flame className="size-4" aria-hidden />
-              <span>All cuisines</span>
-            </button>
-
-            {(data?.available_cuisines ?? []).map((item) => {
-              const active = cuisine === item;
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setCuisine(active ? '' : item)}
-                  className={cn(
-                    'group relative flex h-16 w-40 shrink-0 cursor-pointer items-end overflow-hidden rounded-2xl border p-2.5 text-left transition-all',
-                    active ? 'border-brand ring-2 ring-brand/40' : 'border-line hover:border-brass',
+              {/* Active profile screening strip (never truncated) */}
+              {profile && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-bold">
+                  <span className="text-muted">Screened for:</span>
+                  <span className="border border-veg bg-thermal px-2 py-0.5 text-veg uppercase">
+                    Diet: {profile.diet}
+                  </span>
+                  {profile.allergens.length > 0 && (
+                    <span className="border border-nonveg bg-bill-pink px-2 py-0.5 text-nonveg">
+                      No {profile.allergens.join(', ').replaceAll('_', ' ')}
+                    </span>
                   )}
+                  {profile.budget !== null && (
+                    <span className="border border-bill-yellow-line bg-bill-yellow px-2 py-0.5 text-ink tabular-nums">
+                      Budget cap {rupee(profile.budget)}
+                    </span>
+                  )}
+                  <Link
+                    href="/profile"
+                    className="ml-auto text-ballpoint underline underline-offset-2 hover:text-stamp"
+                  >
+                    Edit rules
+                  </Link>
+                </div>
+              )}
+
+              {/* Ruled search field */}
+              <div className="mt-3.5">
+                <label
+                  htmlFor="explore-search"
+                  className="block font-mono text-xs font-bold text-ink"
                 >
-                  <Image
-                    src={cuisineImage(item)}
-                    alt=""
-                    fill
-                    unoptimized
-                    className="object-cover transition-transform duration-300 group-hover:scale-105"
+                  Dish or restaurant name
+                </label>
+                <div className="relative mt-1">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink/60"
+                    aria-hidden="true"
                   />
-                  <span
-                    className={cn(
-                      'absolute inset-0',
-                      active
-                        ? 'bg-gradient-to-t from-brand/90 via-obsidian/45 to-transparent'
-                        : 'bg-gradient-to-t from-obsidian/90 via-obsidian/35 to-transparent',
-                    )}
+                  <input
+                    id="explore-search"
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Write biryani, dosa, paneer, or kitchen name…"
+                    aria-label="Search restaurants or dishes"
+                    className="h-10 w-full rounded-[2px] border-0 border-b-2 border-ink bg-thermal/90 pr-3 pl-9 font-hand text-base text-ballpoint placeholder:font-sans placeholder:text-sm placeholder:text-muted focus:border-stamp focus:bg-white focus:outline-none"
                   />
-                  <span className="relative z-10 text-xs font-semibold text-cream">{item}</span>
-                </button>
-              );
-            })}
-          </div>
+                </div>
+              </div>
+
+              <Perforation bleedClass="-mx-4 sm:-mx-6" />
+
+              {/* Tick-box filter rows */}
+              <div className="space-y-3">
+                <fieldset className="space-y-1.5">
+                  <legend className="font-mono text-[11px] font-bold text-muted uppercase">
+                    Delivered price (one portion with delivery &amp; tax)
+                  </legend>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TOTAL_OPTIONS.map((opt) => (
+                      <TickOption
+                        key={opt.label}
+                        checked={maxTotal === opt.value}
+                        label={opt.label}
+                        onClick={() => setMaxTotal(opt.value)}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <fieldset className="space-y-1.5">
+                    <legend className="font-mono text-[11px] font-bold text-muted uppercase">
+                      Minimum rating
+                    </legend>
+                    <div className="flex flex-wrap gap-1.5">
+                      {RATING_OPTIONS.map((opt) => (
+                        <TickOption
+                          key={opt.label}
+                          checked={minRating === opt.value}
+                          label={opt.label}
+                          onClick={() => setMinRating(opt.value)}
+                        />
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <fieldset className="space-y-1.5">
+                    <legend className="font-mono text-[11px] font-bold text-muted uppercase">
+                      Delivery time
+                    </legend>
+                    <div className="flex flex-wrap gap-1.5">
+                      {ETA_OPTIONS.map((opt) => (
+                        <TickOption
+                          key={opt.label}
+                          checked={maxEta === opt.value}
+                          label={opt.label}
+                          onClick={() => setMaxEta(opt.value)}
+                        />
+                      ))}
+                    </div>
+                  </fieldset>
+                </div>
+
+                <div className="flex flex-wrap items-end justify-between gap-3 pt-0.5">
+                  <fieldset className="space-y-1.5">
+                    <legend className="font-mono text-[11px] font-bold text-muted uppercase">
+                      Spice level
+                    </legend>
+                    <div className="flex flex-wrap gap-1.5">
+                      {SPICE_OPTIONS.map((opt) => (
+                        <TickOption
+                          key={opt.value}
+                          checked={spiceMode === opt.value}
+                          label={opt.label}
+                          onClick={() => setSpiceMode(opt.value)}
+                        />
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <label className="flex cursor-pointer items-center gap-2 rounded-[2px] border border-ink/40 bg-thermal px-2.5 py-1.5 font-mono text-xs font-bold text-ink hover:border-ink hover:bg-bill-yellow/60">
+                    <input
+                      type="checkbox"
+                      checked={includeClosed}
+                      onChange={(event) => setIncludeClosed(event.target.checked)}
+                      className="accent-stamp"
+                    />
+                    <span>Show closed kitchens</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <TornEdge position="bottom" tone="thermal" />
+          </section>
         </div>
 
+        {/* Cart error / API error / Notice strips */}
         {cartError && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-nonveg/35 bg-nonveg/8 px-4 py-3 text-sm font-medium text-nonveg"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border-2 border-nonveg bg-bill-pink px-4 py-3 font-mono text-xs font-bold text-nonveg shadow-slip"
           >
-            <span>{cartError}</span>
+            <span className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{cartError}</span>
+            </span>
             {cart && cart.items.length > 0 && (
               <Button size="small" variant="danger" onClick={clear}>
-                Empty current cart
+                Empty current bill
               </Button>
             )}
           </div>
@@ -327,175 +513,181 @@ export function ExploreClient() {
         {error && (
           <p
             role="alert"
-            className="rounded-2xl border border-nonveg/35 bg-nonveg/8 p-4 text-sm font-medium text-nonveg"
+            className="rounded-[2px] border-2 border-nonveg bg-bill-pink px-4 py-3 font-mono text-xs font-bold text-nonveg shadow-slip"
           >
             {error}
           </p>
         )}
 
         {data?.notice && !error && (
-          <p className="rounded-2xl border border-brass/35 bg-brass-soft/80 px-4 py-3 text-sm text-ink">
+          <p className="rounded-[2px] border border-bill-yellow-line bg-bill-yellow px-4 py-3 font-mono text-xs font-bold text-ink shadow-slip-sm">
             {data.notice}
           </p>
         )}
 
-        {/* Loading skeleton */}
+        {/* Loading state */}
         {loading && !data && (
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <div
                 key={n}
-                className="h-80 animate-pulse rounded-3xl border border-line bg-card/70"
-              />
+                className="h-80 rounded-[2px] border border-ink/25 bg-thermal/90 p-4 shadow-slip"
+              >
+                <div className="h-36 w-full bg-thermal-deep" />
+                <div className="mt-4 h-5 w-2/3 bg-thermal-deep" />
+                <div className="mt-2 h-3 w-1/2 bg-thermal-deep" />
+                <div className="mt-5 h-12 w-full bg-thermal-deep" />
+              </div>
             ))}
           </div>
         )}
 
         {/* Empty state */}
         {!loading && data && data.restaurants.length === 0 && (
-          <Card className="py-12 text-center">
-            <p className="font-display text-2xl font-semibold text-ink">
-              No kitchens match all filters
-            </p>
-            <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-              Try widening your price, spice or rating filter—or ask Genie to find the closest
-              match.
-            </p>
-            <div className="mt-5 flex justify-center gap-3">
-              <Button variant="outline" onClick={resetFilters}>
-                Reset filters
-              </Button>
-              <Link
-                href="/"
-                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark"
-              >
-                Ask Genie
-              </Link>
+          <div className="mx-auto max-w-lg shadow-slip-lg">
+            <TornEdge position="top" tone="thermal" />
+            <div className="border-x border-ink/25 bg-thermal px-6 py-7 text-center">
+              <RubberStamp tone="ink" rotate="-3deg">
+                NO MATCH
+              </RubberStamp>
+              <h2 className="mt-3 font-display text-3xl font-extrabold text-ink uppercase">
+                No kitchens match all filters
+              </h2>
+              <p className="mt-2 text-sm text-muted">
+                Loosen your price, spice or rating ticks, or ask Genie to find the closest option.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                <Button variant="outline" onClick={resetFilters}>
+                  Clear filters
+                </Button>
+                <Link
+                  href="/"
+                  className="inline-flex h-9 items-center rounded-[2px] border-2 border-stamp-dark bg-stamp px-4 font-mono text-xs font-bold text-thermal shadow-slip-sm hover:bg-stamp-dark"
+                >
+                  Ask Genie
+                </Link>
+              </div>
             </div>
-          </Card>
+            <TornEdge position="bottom" tone="thermal" />
+          </div>
         )}
 
-        {/* Restaurants Grid */}
+        {/* Printed Menu Sheets Grid */}
         {data && data.restaurants.length > 0 && (
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {data.restaurants.map((restaurant) => (
               <article
                 key={restaurant.id}
-                className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-[0_12px_34px_-24px_rgba(26,20,16,0.3)] transition-all duration-300 hover:-translate-y-0.5 hover:border-brass/75 hover:shadow-lg"
+                className="flex flex-col rounded-[2px] border border-ink/35 bg-thermal shadow-slip transition-colors hover:border-ink"
               >
-                <Link
-                  href={`/restaurants/${restaurant.id}`}
-                  className="relative block aspect-[16/9] overflow-hidden bg-obsidian"
-                >
-                  <Image
-                    src={cuisineImage(restaurant.cuisine)}
-                    alt={`${restaurant.name} — ${restaurant.cuisine}`}
-                    width={896}
-                    height={504}
-                    unoptimized
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-obsidian via-obsidian/30 to-transparent" />
+                {/* Sheet header */}
+                <div className="p-3.5 pb-0">
+                  {!restaurant.is_open_now && (
+                    <RubberStamp tone="nonveg" rotate="-4deg" className="mb-2 text-sm">
+                      CLOSED
+                    </RubberStamp>
+                  )}
 
-                  <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                    <span className="rounded-full bg-obsidian/80 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wider text-brass-bright uppercase backdrop-blur-sm">
-                      {restaurant.cuisine}
-                    </span>
-                    {!restaurant.is_open_now && (
-                      <span className="rounded-full bg-nonveg px-2.5 py-1 text-[10px] font-semibold text-white">
-                        Closed
+                  <div className="border-b-2 border-ink pb-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <Link
+                        href={`/restaurants/${restaurant.id}`}
+                        className="font-display text-2xl leading-tight font-extrabold text-ink hover:text-stamp"
+                      >
+                        {restaurant.name}
+                      </Link>
+                      <span className="inline-flex shrink-0 items-center gap-1 border border-ink/35 bg-bill-yellow px-1.5 py-0.5 font-mono text-xs font-bold text-ink tabular-nums">
+                        <Star className="size-3 fill-current" aria-hidden="true" />
+                        {restaurant.rating}
                       </span>
-                    )}
-                  </div>
+                    </div>
 
-                  <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-obsidian/85 px-2.5 py-1 text-xs font-semibold text-brass-bright backdrop-blur-sm">
-                    <Star className="size-3 fill-current" aria-hidden />
-                    {restaurant.rating}
-                  </span>
-
-                  <div className="absolute inset-x-0 bottom-0 p-4">
-                    <h2 className="font-display text-xl font-semibold text-cream">
-                      {restaurant.name}
-                    </h2>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-cream/80">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-muted">
+                      <span className="border border-ink/30 bg-thermal-deep px-1.5 py-0.5 font-bold text-ink">
+                        {restaurant.cuisine}
+                      </span>
                       <span className="inline-flex items-center gap-1">
-                        <Clock className="size-3" aria-hidden />
+                        <Clock className="size-3" aria-hidden="true" />
                         {restaurant.travel_minutes}+ min
                       </span>
-                      <span>·</span>
-                      <span>{restaurant.distance_km} km</span>
-                      <span>·</span>
-                      <span>{'₹'.repeat(Math.max(1, restaurant.price_band))}</span>
-                      <span>·</span>
-                      <span>{restaurant.open_hours}</span>
-                    </p>
+                      <span>· {restaurant.distance_km} km</span>
+                      <span>· {'₹'.repeat(Math.max(1, restaurant.price_band))}</span>
+                      <span>· {restaurant.open_hours}</span>
+                    </div>
                   </div>
-                </Link>
+                </div>
 
-                {/* Matching safe dishes preview */}
-                <div className="flex flex-1 flex-col gap-2.5 p-4">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-muted">
-                      {restaurant.matching_dish_count}{' '}
-                      {restaurant.matching_dish_count === 1 ? 'dish' : 'dishes'} safe for your
-                      profile
-                    </span>
-                  </div>
+                {/* Safe dishes preview */}
+                <div className="flex flex-1 flex-col gap-2.5 p-3.5 pt-2.5">
+                  <p className="font-mono text-[11px] font-bold text-veg">
+                    {restaurant.matching_dish_count}{' '}
+                    {restaurant.matching_dish_count === 1 ? 'dish' : 'dishes'} safe for your profile
+                  </p>
 
                   {restaurant.matching_dishes.length > 0 ? (
-                    <ul className="space-y-2">
+                    <ul className="divide-y divide-dashed divide-ink/30 border-y border-ink/25">
                       {restaurant.matching_dishes.slice(0, 2).map((dish) => (
-                        <li
-                          key={dish.id}
-                          className="flex items-center gap-2.5 rounded-2xl border border-line/80 bg-cream/45 p-2"
-                        >
-                          <Image
+                        <li key={dish.id} className="flex items-start gap-2.5 py-2.5">
+                          <DishPhoto
                             src={dishImage(dish.name)}
-                            alt={dish.name}
-                            width={48}
-                            height={48}
-                            unoptimized
-                            className="size-12 shrink-0 rounded-xl bg-obsidian object-cover"
+                            dishName={dish.name}
+                            alt=""
+                            compact
+                            aspectClass="aspect-square"
+                            className="size-12 shrink-0"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <VegMark type={dish.veg_type} />
-                              <p className="truncate text-xs font-semibold text-ink">{dish.name}</p>
+                            <div className="flex items-start gap-1.5">
+                              <VegMark type={dish.veg_type} className="mt-0.5" />
+                              <p className="text-sm leading-tight font-bold text-ink">
+                                {dish.name}
+                              </p>
                             </div>
-                            <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted">
-                              <span className="tabular-nums font-bold text-ink">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-muted">
+                              <span className="font-bold text-ink tabular-nums">
                                 {rupee(dish.price)}
                               </span>
-                              <span>· {dish.eta_minutes}m</span>
+                              <span className="text-[11px] tabular-nums">
+                                ({rupee(dish.total_for_one)} delivered)
+                              </span>
+                              <span className="text-[11px]">· {dish.eta_minutes}m</span>
                               <SpiceMeter level={dish.spice_level} compact />
                             </div>
+                            {dish.allergens.length > 0 && (
+                              <p className="mt-1 inline-flex items-center gap-1 border border-nonveg/40 bg-bill-pink px-1.5 py-0.5 font-mono text-[10px] font-bold text-nonveg">
+                                <ShieldAlert className="size-3 shrink-0" aria-hidden="true" />
+                                <span>
+                                  Contains {dish.allergens.join(', ').replaceAll('_', ' ')}
+                                </span>
+                              </p>
+                            )}
                           </div>
                           <Button
                             size="small"
                             variant="outline"
                             disabled={!restaurant.is_open_now}
                             onClick={() => change(dish.id, 1, 'add')}
-                            className="h-7 px-2.5"
+                            className="shrink-0"
                           >
-                            <Plus className="size-3" aria-hidden />
+                            <Plus className="size-3" aria-hidden="true" />
                             Add<span className="sr-only"> {dish.name}</span>
                           </Button>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="rounded-xl bg-cream/60 p-3 text-xs text-muted">
-                      Open menu to inspect dishes and filters.
+                    <p className="border border-dashed border-ink/30 bg-thermal-deep/60 p-2.5 font-mono text-xs text-muted">
+                      Open the menu to see dishes and filters.
                     </p>
                   )}
 
-                  <div className="mt-auto pt-2">
+                  <div className="mt-auto pt-1">
                     <Link
                       href={`/restaurants/${restaurant.id}`}
-                      className="flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-line bg-cream text-xs font-semibold text-ink transition-colors hover:border-brass hover:bg-brass-soft"
+                      className="flex h-9 w-full items-center justify-center gap-1.5 rounded-[2px] border border-ink bg-bill-yellow font-mono text-xs font-bold text-ink shadow-slip-sm transition-colors hover:bg-[#efe28c]"
                     >
-                      View full menu
-                      <ArrowRight className="size-3.5" aria-hidden />
+                      <span>View menu</span>
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
                     </Link>
                   </div>
                 </div>
@@ -503,13 +695,19 @@ export function ExploreClient() {
             ))}
           </div>
         )}
-      </PageEnter>
+      </main>
 
-      {/* Floating Cart Dock across desktop & mobile */}
+      <CounterFooter />
+
+      {/* Counter Bill Dock (desktop & mobile when cart has items) */}
       {count > 0 && (
-        <div className="fixed right-4 bottom-4 left-4 z-40 mx-auto max-w-md sm:left-auto sm:w-96">
+        <div className="fixed right-3 bottom-3 left-3 z-40 mx-auto max-w-md sm:left-auto sm:w-96">
           {cartOpen && (
-            <div className="mb-2 max-h-[65dvh] overflow-y-auto rounded-3xl border border-line bg-card shadow-2xl">
+            <div
+              role="dialog"
+              aria-label="Running bill"
+              className="mb-2 max-h-[68dvh] overflow-y-auto border-2 border-counter-edge bg-counter p-2 shadow-slip-lg"
+            >
               <CartPanel
                 cart={cart}
                 error={cartError}
@@ -524,20 +722,16 @@ export function ExploreClient() {
             type="button"
             onClick={() => setCartOpen((open) => !open)}
             aria-expanded={cartOpen}
-            className="flex w-full cursor-pointer items-center justify-between rounded-full border border-brass-bright/40 bg-obsidian px-5 py-3 text-sm font-semibold text-cream shadow-2xl transition-transform hover:scale-[1.01]"
+            className="flex w-full cursor-pointer items-center justify-between rounded-[2px] border-2 border-ink bg-bill-yellow px-4 py-3 font-mono text-xs font-bold text-ink shadow-slip-lg hover:bg-[#efe28c]"
           >
-            <span className="flex items-center gap-2">
-              <ShoppingBag className="size-4 text-brass-bright" aria-hidden />
-              <span className="tabular-nums">
-                {count} in cart ·{' '}
-                <span className="text-brass-bright">{rupee(cart?.total ?? 0)}</span>
-              </span>
+            <span className="tabular-nums">
+              {count} in cart · <span className="text-stamp">{rupee(cart?.total ?? 0)}</span>
             </span>
-            <span className="inline-flex items-center gap-1 text-xs text-brass-bright">
-              {cartOpen ? 'Close' : 'View tray'}
+            <span className="inline-flex items-center gap-1">
+              {cartOpen ? 'Hide bill' : 'Open bill'}
               <ChevronUp
                 className={cn('size-4 transition-transform', cartOpen && 'rotate-180')}
-                aria-hidden
+                aria-hidden="true"
               />
             </span>
           </button>

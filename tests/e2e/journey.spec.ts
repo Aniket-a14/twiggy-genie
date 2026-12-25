@@ -48,7 +48,7 @@ test('sign up, fill the cart, confirm with Genie and see the order', async ({ pa
   await page.getByRole('link', { name: 'Orders', exact: true }).click();
   // Wait for the page itself: the same amount is shown several times in the chat.
   await expect(page.getByRole('heading', { name: 'Your orders' })).toBeVisible();
-  await expect(page.getByText('₹390.15')).toBeVisible();
+  await expect(page.getByText('₹390.15').first()).toBeVisible();
 });
 
 test('refuses a write that comes from another site', async ({ request }) => {

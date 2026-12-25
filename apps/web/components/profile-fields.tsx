@@ -3,6 +3,7 @@
 import { ALLERGENS, CITIES, DIETS } from '@twiggy/contracts/vocabulary';
 import { ShieldAlert } from 'lucide-react';
 import { Field, Input, inputClass } from '@/components/ui/field';
+import { cn } from '@/lib/utils';
 
 const DIET_LABELS = {
   veg: 'Vegetarian',
@@ -63,25 +64,33 @@ export function ProfileFields({
       </div>
 
       <fieldset>
-        <legend className="mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-ink/90 uppercase">
-          <ShieldAlert className="size-3.5 text-brand" aria-hidden />
-          Allergies
+        <legend className="mb-2 flex items-center gap-1.5 font-mono text-xs font-bold text-ink">
+          <ShieldAlert className="size-3.5 text-nonveg" aria-hidden="true" />
+          <span>Allergies (tick any to block)</span>
         </legend>
         <div className="flex flex-wrap gap-2">
-          {ALLERGENS.map((allergen) => (
-            <label
-              key={allergen}
-              className="flex cursor-pointer items-center gap-2 rounded-full border border-line bg-cream/60 px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-brass/60 has-checked:border-brand has-checked:bg-brand-tint has-checked:text-brand-dark sm:text-sm"
-            >
-              <input
-                type="checkbox"
-                checked={value.allergens.includes(allergen)}
-                onChange={(event) => toggle(allergen, event.target.checked)}
-                className="accent-brand"
-              />
-              <span>{allergen.replace('_', ' ')}</span>
-            </label>
-          ))}
+          {ALLERGENS.map((allergen) => {
+            const checked = value.allergens.includes(allergen);
+            return (
+              <label
+                key={allergen}
+                className={cn(
+                  'flex cursor-pointer items-center gap-2 rounded-[2px] border px-2.5 py-1.5 font-mono text-xs font-bold transition-colors',
+                  checked
+                    ? 'border-nonveg bg-bill-pink text-nonveg'
+                    : 'border-ink/40 bg-thermal text-ink hover:border-ink hover:bg-bill-yellow/60',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(event) => toggle(allergen, event.target.checked)}
+                  className="accent-nonveg"
+                />
+                <span>{allergen.replace('_', ' ')}</span>
+              </label>
+            );
+          })}
         </div>
       </fieldset>
 

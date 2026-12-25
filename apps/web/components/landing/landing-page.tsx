@@ -251,7 +251,7 @@ export function LandingPage() {
                             <div className="min-w-0">
                               <p
                                 className={cn(
-                                  'truncate font-bold text-ink',
+                                  'font-bold text-ink',
                                   blocked && 'line-through decoration-nonveg decoration-2',
                                 )}
                               >
