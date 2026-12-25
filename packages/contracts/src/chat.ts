@@ -49,3 +49,12 @@ export const conversationSchema = conversationSummarySchema.extend({
   ),
 });
 export type Conversation = z.infer<typeof conversationSchema>;
+
+/** What the chat offers before anything is asked, from the time of day and the weather. */
+export const suggestionsSchema = z.object({
+  city: z.string(),
+  meal: z.enum(['breakfast', 'lunch', 'snack', 'dinner', 'late night']),
+  weather: z.object({ temperature_c: z.int(), raining: z.boolean() }).nullable(),
+  ideas: z.array(z.object({ message: z.string() })),
+});
+export type Suggestions = z.infer<typeof suggestionsSchema>;

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { DishPhoto } from '@/components/counter/dish-photo';
 import { BillRow, TornEdge } from '@/components/counter/paper-primitives';
 import { VegMark } from '@/components/genie/veg-mark';
+import { ShareOrder } from '@/components/group/share-order';
 import { Button } from '@/components/ui/button';
 import { dishImage } from '@/lib/art';
 import { cn, rupee } from '@/lib/utils';
@@ -17,10 +18,21 @@ interface Props {
   onQuantity: (dishId: string, quantity: number) => void;
   onClear: () => void;
   onCheckout: () => void;
+  onRefresh: () => void;
+  onRemoveFriend: (friendId: string, dishId: string) => void;
 }
 
 /** The yellow carbon-copy running bill sitting beside the waiter's order pad. */
-export function CartPanel({ cart, error, busy, onQuantity, onClear, onCheckout }: Props) {
+export function CartPanel({
+  cart,
+  error,
+  busy,
+  onQuantity,
+  onClear,
+  onCheckout,
+  onRefresh,
+  onRemoveFriend,
+}: Props) {
   const alert = error && (
     <div
       role="alert"
@@ -147,7 +159,10 @@ export function CartPanel({ cart, error, busy, onQuantity, onClear, onCheckout }
           {/* Line Items */}
           <ul className="divide-y divide-dashed divide-ink/30">
             {cart.items.map((item) => (
-              <li key={item.dish_id} className="flex items-start gap-2 py-2.5 first:pt-0">
+              <li
+                key={`${item.added_by?.id ?? ''}:${item.dish_id}`}
+                className="flex items-start gap-2 py-2.5 first:pt-0"
+              >
                 <DishPhoto
                   src={dishImage(item.name)}
                   dishName={item.name}
@@ -167,6 +182,11 @@ export function CartPanel({ cart, error, busy, onQuantity, onClear, onCheckout }
                   <span className="mt-0.5 block font-mono text-xs font-bold text-ink tabular-nums">
                     {rupee(item.line_total)}
                   </span>
+                  {item.added_by && (
+                    <span className="mt-0.5 block font-mono text-[10px] font-bold text-ballpoint">
+                      Added by {item.added_by.name} × {item.quantity}
+                    </span>
+                  )}
                   {item.allergens.length > 0 && (
                     <span className="mt-0.5 block font-mono text-[10px] text-nonveg">
                       Allergens: {item.allergens.join(', ').replaceAll('_', ' ')}
@@ -182,29 +202,41 @@ export function CartPanel({ cart, error, busy, onQuantity, onClear, onCheckout }
                   ))}
                 </div>
 
-                <span className="flex shrink-0 items-center gap-1">
+                {item.added_by ? (
                   <Button
                     size="icon"
                     variant="outline"
-                    className="size-7"
-                    onClick={() => onQuantity(item.dish_id, item.quantity - 1)}
-                    aria-label={`One less ${item.name}`}
+                    className="size-7 shrink-0"
+                    onClick={() => onRemoveFriend(item.added_by?.id ?? '', item.dish_id)}
+                    aria-label={`Remove ${item.name} added by ${item.added_by.name}`}
                   >
-                    <Minus className="size-3" aria-hidden="true" />
+                    <Trash2 className="size-3" aria-hidden="true" />
                   </Button>
-                  <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">
-                    {item.quantity}
+                ) : (
+                  <span className="flex shrink-0 items-center gap-1">
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="size-7"
+                      onClick={() => onQuantity(item.dish_id, item.quantity - 1)}
+                      aria-label={`One less ${item.name}`}
+                    >
+                      <Minus className="size-3" aria-hidden="true" />
+                    </Button>
+                    <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">
+                      {item.quantity}
+                    </span>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      className="size-7"
+                      onClick={() => onQuantity(item.dish_id, item.quantity + 1)}
+                      aria-label={`One more ${item.name}`}
+                    >
+                      <Plus className="size-3" aria-hidden="true" />
+                    </Button>
                   </span>
-                  <Button
-                    size="icon"
-                    variant="outline"
-                    className="size-7"
-                    onClick={() => onQuantity(item.dish_id, item.quantity + 1)}
-                    aria-label={`One more ${item.name}`}
-                  >
-                    <Plus className="size-3" aria-hidden="true" />
-                  </Button>
-                </span>
+                )}
               </li>
             ))}
           </ul>
@@ -253,6 +285,7 @@ export function CartPanel({ cart, error, busy, onQuantity, onClear, onCheckout }
           >
             Check out with Genie
           </Button>
+          <ShareOrder onRefresh={onRefresh} />
         </div>
         <TornEdge position="bottom" tone="yellow" />
       </div>

@@ -1,15 +1,8 @@
 import type { Profile } from '@twiggy/contracts';
+import { mealTime } from './suggestions.ts';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-function mealTime(hour: number): string {
-  if (hour >= 5 && hour < 11) return 'breakfast';
-  if (hour >= 11 && hour < 16) return 'lunch';
-  if (hour >= 16 && hour < 19) return 'snack';
-  if (hour >= 19 && hour < 23) return 'dinner';
-  return 'late night';
-}
 
 /** `fixedClock` is the HH:MM the platform uses for opening hours on the demo deployment. */
 export function describeTime(now: Date, fixedClock?: string): string {
@@ -18,13 +11,21 @@ export function describeTime(now: Date, fixedClock?: string): string {
   return `${DAYS[india.getUTCDay()]} ${clock} IST (${mealTime(Number(clock.slice(0, 2)))} time)`;
 }
 
-export function systemPrompt(profile: Profile, time: string): string {
+const remembered = (past: string): string =>
+  past
+    ? `Their past orders, the most repeated first:
+${past}
+"The usual" means the first of these, or the first from the restaurant they name. "Same as last time" means the most recent one. When asked, add exactly those dish ids, then call preview_order. If one is refused, say which and why, and ask what they would like instead. Do not order from this list unless asked.\n`
+    : '';
+
+/** `past` is the list written by `usualOrders`, `outside` the line from `describeOutside`. */
+export function systemPrompt(profile: Profile, time: string, past = '', outside = ''): string {
   const allergens = [...profile.allergens, ...profile.unverifiable_allergens];
   return `You are Genie, the ordering assistant of Twiggy, a food delivery app in six Indian cities.
 
-It is ${time}.
+It is ${time}.${outside && ` ${outside}`}
 The user: diet ${profile.diet}; allergies ${allergens.join(', ') || 'none saved'}; city ${profile.city}; budget per order ${profile.budget === null ? 'not set' : `₹${profile.budget}`}.
-${profile.unverifiable_allergens.length > 0 ? `The menu data has no tag for "${profile.unverifiable_allergens.join(', ')}", so ordering is blocked. Say so plainly.\n` : ''}
+${profile.unverifiable_allergens.length > 0 ? `The menu data has no tag for "${profile.unverifiable_allergens.join(', ')}", so ordering is blocked. Say so plainly.\n` : ''}${remembered(past)}
 How to work:
 - Use the tools for every fact about restaurants, dishes, prices, delivery time and orders. Never invent them.
 - The server enforces diet, allergies, opening hours and budget. If something is refused or nothing matches, say why honestly and offer the closest safe option. Never suggest changing the diet or ignoring an allergy.

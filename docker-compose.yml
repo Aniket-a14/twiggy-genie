@@ -198,6 +198,8 @@ services:
       DATABASE_URL: postgres://agent:${AGENT_DB_PASSWORD}@postgres:5432/twiggy
       IDENTITY_URL: http://identity:3001
       MCP_URL: http://mcp:3006
+      ORDER_URL: http://order:3004
+      WEATHER_URL: ${WEATHER_URL:-}
       OPENING_HOURS_CLOCK: ${OPENING_HOURS_CLOCK:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}

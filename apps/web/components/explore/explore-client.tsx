@@ -91,7 +91,7 @@ function TickOption({
 export function ExploreClient() {
   const router = useRouter();
   const { profile, update: updateProfile } = useProfile();
-  const { cart, error: cartError, change, clear } = useCart();
+  const { cart, error: cartError, refresh, change, clear, removeFriend } = useCart();
 
   const [query, setQuery] = useState('');
   const [cuisine, setCuisine] = useState('');
@@ -730,6 +730,8 @@ export function ExploreClient() {
               className="mb-2 max-h-[68dvh] overflow-y-auto border-2 border-counter-edge bg-counter p-2 shadow-slip-lg"
             >
               <CartPanel
+                onRefresh={refresh}
+                onRemoveFriend={removeFriend}
                 cart={cart}
                 error={cartError}
                 busy={false}

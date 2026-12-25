@@ -37,26 +37,29 @@ are open whenever it is tested. Order timing and token expiry use real time.
 - Simulated order progress: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`.
 - Genie: chat with streamed replies, visible tool calls and a live cart. It understands Hinglish.
 - Order progress appears in the chat while the order moves.
+- Genie remembers past orders: "get me my usual", "same as last time".
 - Order by voice and hear the reply, in browsers that support speech.
+- Group orders: share a link, friends add dishes under their own diet and allergies, you pay.
+- Suggestions for the time of day and the local weather, checked against what can be ordered.
 - The same eight actions for any MCP client.
 
 ## Feature status
 
-| Requirement                                                   | State                                                                 |
-| ------------------------------------------------------------- | --------------------------------------------------------------------- |
-| M1 Sign up, log in, profile; carts and orders belong to users | Done                                                                  |
-| M2 Search filters, menus, carts, order lifecycle, closed      | Done                                                                  |
-| M3 MCP server, typed tools, per-user auth, confirmation id    | Done; checked with the official MCP client and Inspector              |
-| M4 Multi-turn ordering, one question when unclear, preview    | Done; limits of the model are listed under Evaluation                 |
-| M5 Guardrails in code                                         | Done; an allergy only said in chat is read by fixed patterns          |
-| M6 Evaluation of the sample intents                           | Done; all 40                                                          |
-| G1 Streaming replies and tool trace                           | Done                                                                  |
-| G2 Preference memory from past orders                         | Not built                                                             |
-| G3 Live order tracking in the chat                            | Done                                                                  |
-| Bonus: voice ordering                                         | Done with the browser's speech service; needs Chrome, Edge or Safari  |
-| Bonus: Hinglish                                               | Partly: understood and consented to, but replies are often in English |
-| Bonus: group orders                                           | Not built                                                             |
-| Bonus: time of day                                            | Partly: the model is told the meal time, with no separate suggestions |
+| Requirement                                                   | State                                                                   |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| M1 Sign up, log in, profile; carts and orders belong to users | Done                                                                    |
+| M2 Search filters, menus, carts, order lifecycle, closed      | Done                                                                    |
+| M3 MCP server, typed tools, per-user auth, confirmation id    | Done; checked with the official MCP client and Inspector                |
+| M4 Multi-turn ordering, one question when unclear, preview    | Done; limits of the model are listed under Evaluation                   |
+| M5 Guardrails in code                                         | Done; an allergy only said in chat is read by fixed patterns            |
+| M6 Evaluation of the sample intents                           | Done; all 40                                                            |
+| G1 Streaming replies and tool trace                           | Done                                                                    |
+| G2 Preference memory from past orders                         | Done: Genie knows past orders and offers "your usual" from them         |
+| G3 Live order tracking in the chat                            | Done                                                                    |
+| Bonus: voice ordering                                         | Done with the browser's speech service; needs Chrome, Edge or Safari    |
+| Bonus: Hinglish                                               | Partly: understood and consented to, but replies are often in English   |
+| Bonus: group orders                                           | Done: shared link; friends sign in; each dish checked against its eater |
+| Bonus: time of day or weather                                 | Done: suggestions from the time and the weather                         |
 
 ## Architecture
 
@@ -115,6 +118,7 @@ pnpm --filter @twiggy/web dev
 | `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | provider keys                                               |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`                      | for `cloudflare`                                            |
 | `OPENING_HOURS_CLOCK`                                                | fixed `HH:MM` for opening hours; empty means real time      |
+| `WEATHER_URL`                                                        | weather service; empty means Open-Meteo, `off` disables     |
 | `ORDER_STAGE_SECONDS`                                                | seconds in each simulated stage (default 30)                |
 | `EVAL_TOKENS_PER_MINUTE`                                             | rate limit of the token endpoint (default 60)               |
 | `GATEWAY_PORT`                                                       | local port (default 8080)                                   |
@@ -153,6 +157,13 @@ seven days. `diet` is `veg`, `jain`, `eggetarian` or `nonveg`. `allergens` and `
 Send the token to the MCP server as `Authorization: Bearer <token>`.
 
 ## Connect an MCP client
+
+**Claude Code** (tested against the live server: search, preview, place, track, cancel and
+refusals):
+
+```sh
+claude mcp add --transport http twiggy "$BASE_URL/mcp" --header "Authorization: Bearer $TOKEN"
+```
 
 **MCP Inspector** (tested against the live server):
 

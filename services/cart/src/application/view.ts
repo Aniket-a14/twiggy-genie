@@ -1,6 +1,7 @@
 import {
   type BlockReason,
   type CartSnapshot,
+  type Eater,
   type Quote,
   toPaise,
   toRupees,
@@ -44,6 +45,10 @@ export function budgetReason(total: number, limitPaise: number): BlockReason {
   };
 }
 
+/** The friend's name travels with the line. Their diet and allergies stay in the cart service. */
+const addedBy = (eater: Eater | undefined) =>
+  eater ? { added_by: { id: eater.id, name: eater.name } } : {};
+
 export function emptyCart(version: number, profileVersion: number): CartSnapshot {
   return {
     version,
@@ -72,7 +77,7 @@ export function cartView(stored: StoredCart, quote: Quote): CartSnapshot {
     version: stored.version,
     profile_version: quote.profile.version,
     restaurant: { id: quote.restaurant.id, name: quote.restaurant.name },
-    items: quote.items.map(({ dish, quantity, line_total, blocked_by }) => ({
+    items: quote.items.map(({ dish, quantity, line_total, blocked_by }, position) => ({
       dish_id: dish.id,
       name: dish.name,
       quantity,
@@ -83,6 +88,7 @@ export function cartView(stored: StoredCart, quote: Quote): CartSnapshot {
       spice_level: dish.spice_level,
       allergens: dish.allergens,
       blocked_by,
+      ...addedBy(stored.lines[position]?.eater),
     })),
     subtotal: quote.subtotal,
     delivery_fee: quote.delivery_fee,

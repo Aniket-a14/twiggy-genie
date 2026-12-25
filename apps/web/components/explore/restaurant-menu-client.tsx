@@ -83,7 +83,7 @@ function TickButton({
 
 export function RestaurantMenuClient({ restaurantId }: { restaurantId: string }) {
   const router = useRouter();
-  const { cart, error: cartError, change, clear } = useCart();
+  const { cart, error: cartError, refresh, change, clear, removeFriend } = useCart();
 
   const [menu, setMenu] = useState<MenuResponse>();
   const [loading, setLoading] = useState(true);
@@ -129,7 +129,8 @@ export function RestaurantMenuClient({ restaurantId }: { restaurantId: string })
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [cartOpen]);
 
-  const cartItemOf = (dishId: string) => cart?.items.find((item) => item.dish_id === dishId);
+  const cartItemOf = (dishId: string) =>
+    cart?.items.find((item) => item.dish_id === dishId && !item.added_by);
 
   const filteredDishes = (menu?.dishes ?? []).filter((dish) => {
     if (search.trim() && !dish.name.toLowerCase().includes(search.trim().toLowerCase())) {
@@ -144,6 +145,8 @@ export function RestaurantMenuClient({ restaurantId }: { restaurantId: string })
 
   const cartPanel = (
     <CartPanel
+      onRefresh={refresh}
+      onRemoveFriend={removeFriend}
       cart={cart}
       error={cartError}
       busy={false}

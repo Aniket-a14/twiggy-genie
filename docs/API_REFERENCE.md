@@ -73,6 +73,24 @@ Search and menu use the signed-in user's city, diet and allergens. Unsafe dishes
 | `POST /api/cart/items` | `{dish_id, quantity, mode: "add"\|"set", max_total?, allow_over_budget?, replace_cart?}` |
 | `DELETE /api/cart`     |                                                                                          |
 
+### Group orders
+
+The host shares a link to their cart; signed-in friends add to it. A link lasts two hours and closes
+when the cart is emptied or ordered.
+
+| Method and path                                  | Who    | Body or result                                 |
+| ------------------------------------------------ | ------ | ---------------------------------------------- |
+| `POST /api/cart/group`                           | host   | new link `{link: {code, expires_at}}`          |
+| `GET /api/cart/group`                            | host   | the open link, or `{link: null}`               |
+| `DELETE /api/cart/group`                         | host   | stop sharing                                   |
+| `GET /api/cart/group/:code`                      | anyone | restaurant, who added what, total              |
+| `POST /api/cart/group/:code/items`               | friend | `{dish_id, quantity}`; 0 removes your own dish |
+| `DELETE /api/cart/group-items/:friendId/:dishId` | host   | take out a friend's dish                       |
+
+## Genie extras
+
+`GET /agent/suggestions` returns the meal time, the local weather and dishes that can be ordered now.
+
 ## Orders
 
 | Method and path               | Body or result                                            |

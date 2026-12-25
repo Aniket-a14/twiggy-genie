@@ -3,8 +3,13 @@ import type { Cart, Order, Preview, ToolName } from '@twiggy/contracts';
 
 export const rupee = (amount: number): string => `₹${amount.toLocaleString('en-IN')}`;
 
-const lines = (items: { name: string; quantity: number; line_total: number }[]) =>
-  items.map((item) => `- ${item.quantity} × ${item.name}: ${rupee(item.line_total)}`).join('\n');
+const lines = (items: Preview['items']) =>
+  items
+    .map((item) => {
+      const friend = item.added_by ? ` (added by ${item.added_by.name})` : '';
+      return `- ${item.quantity} × ${item.name}${friend}: ${rupee(item.line_total)}`;
+    })
+    .join('\n');
 
 const charges = (value: { subtotal: number; delivery_fee: number; tax: number; total: number }) =>
   `Food ${rupee(value.subtotal)} + delivery ${rupee(value.delivery_fee)} + tax ${rupee(value.tax)} = **${rupee(value.total)}**`;

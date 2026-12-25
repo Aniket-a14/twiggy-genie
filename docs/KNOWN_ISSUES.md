@@ -13,5 +13,8 @@
 - Each server release restarts everything, including the database, and takes the service down for about a minute.
 - Voice uses the browser's speech service. Chrome sends the audio to Google, and browsers without the service show no microphone button.
 - Genie understands Hinglish but often answers it in English.
-- There is no memory of past orders ("my usual") and no shared group cart.
+- "The usual" is the most repeated of the last 20 orders that were not cancelled. Those dishes and restaurants are sent to the model provider with each message.
+- In a group order, a friend's diet and allergies are read when they add a dish. A change they make afterwards is not seen for dishes already added.
+- The host can remove a friend's dish in the web app, not through the MCP tools.
+- Weather comes from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), which is sent the delivery position rounded to one decimal of a degree, about ten kilometres.
 - Genie holds back a sentence that names a price or restaurant it was not told about. It cannot judge other claims, and it can hold back a true sentence that words an amount differently.
