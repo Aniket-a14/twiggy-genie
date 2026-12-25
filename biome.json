@@ -2,7 +2,14 @@
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!data", "!prompt.md", "!**/components/ui", "!scripts/evaluation/results"]
+    "includes": [
+      "**",
+      "!data",
+      "!prompt.md",
+      "!**/components/ui",
+      "!**/next-env.d.ts",
+      "!scripts/evaluation/results"
+    ]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "javascript": { "formatter": { "quoteStyle": "single" } },

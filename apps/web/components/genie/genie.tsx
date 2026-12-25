@@ -27,7 +27,11 @@ export function Genie({ conversationId }: { conversationId: string | undefined }
   const end = useRef<HTMLDivElement>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: they are what should trigger scrolling.
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [turns, pending]);
+  useEffect(() => {
+    // The braces matter: newer browsers return a promise here, and React would
+    // call whatever an effect returns as its cleanup.
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [turns, pending]);
 
   function submit(event: FormEvent) {
     event.preventDefault();

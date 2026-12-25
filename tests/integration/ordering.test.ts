@@ -45,42 +45,49 @@ describe('the required contracts', () => {
   });
 });
 
+// A stack that moves orders at a realistic pace needs a longer wait than the test stack.
+const DELIVERY_WAIT_MS = Number(process.env.DELIVERY_WAIT_MS ?? 45_000);
+
 describe('ordering', () => {
-  it('goes from search to delivery, and no one else can see it', async () => {
-    const me = await userWith(veg);
-    await me.call('search_restaurants', { cuisine: 'South Indian' });
-    await me.call('get_menu', { restaurant_id: 'R001' });
-    const cart = await me.call('add_to_cart', { dish_id: 'D0001' });
-    expect(cart.total).toBe(390.15);
-    const preview = await me.call('preview_order');
-    expect(preview.requires_high_value_approval).toBe(false);
-    const order = await me.call('place_order', { confirmation_id: preview.confirmation_id });
-    expect(order.status).toBe('PLACED');
-    expect((await me.call('view_cart')).items).toEqual([]);
+  it(
+    'goes from search to delivery, and no one else can see it',
+    async () => {
+      const me = await userWith(veg);
+      await me.call('search_restaurants', { cuisine: 'South Indian' });
+      await me.call('get_menu', { restaurant_id: 'R001' });
+      const cart = await me.call('add_to_cart', { dish_id: 'D0001' });
+      expect(cart.total).toBe(390.15);
+      const preview = await me.call('preview_order');
+      expect(preview.requires_high_value_approval).toBe(false);
+      const order = await me.call('place_order', { confirmation_id: preview.confirmation_id });
+      expect(order.status).toBe('PLACED');
+      expect((await me.call('view_cart')).items).toEqual([]);
 
-    const other = await userWith(veg);
-    for (const tool of ['track_order', 'cancel_order'] as const) {
-      expect((await other.refusal(tool, { order_id: order.order_id })).code).toBe('NOT_FOUND');
-    }
+      const other = await userWith(veg);
+      for (const tool of ['track_order', 'cancel_order'] as const) {
+        expect((await other.refusal(tool, { order_id: order.order_id })).code).toBe('NOT_FOUND');
+      }
 
-    await expect
-      .poll(async () => (await me.call('track_order', { order_id: order.order_id })).status, {
-        timeout: 45_000,
-        interval: 1_000,
-      })
-      .toBe('DELIVERED');
-    const done = await me.call('track_order', { order_id: order.order_id });
-    expect(done.history.map((entry) => entry.status)).toEqual([
-      'PLACED',
-      'ACCEPTED',
-      'PREPARING',
-      'OUT_FOR_DELIVERY',
-      'DELIVERED',
-    ]);
-    expect((await me.refusal('cancel_order', { order_id: order.order_id })).code).toBe(
-      'ORDER_NOT_CANCELLABLE',
-    );
-  });
+      await expect
+        .poll(async () => (await me.call('track_order', { order_id: order.order_id })).status, {
+          timeout: DELIVERY_WAIT_MS,
+          interval: 1_000,
+        })
+        .toBe('DELIVERED');
+      const done = await me.call('track_order', { order_id: order.order_id });
+      expect(done.history.map((entry) => entry.status)).toEqual([
+        'PLACED',
+        'ACCEPTED',
+        'PREPARING',
+        'OUT_FOR_DELIVERY',
+        'DELIVERED',
+      ]);
+      expect((await me.refusal('cancel_order', { order_id: order.order_id })).code).toBe(
+        'ORDER_NOT_CANCELLABLE',
+      );
+    },
+    DELIVERY_WAIT_MS + 60_000,
+  );
 
   it('can be cancelled before preparation', async () => {
     const me = await userWith(veg);
