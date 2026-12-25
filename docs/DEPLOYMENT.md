@@ -1,6 +1,15 @@
 # Deployment
 
-Status: the files below exist and the Compose override validates. Nothing has been deployed yet.
+## Current server
+
+| Item | Value |
+| --- | --- |
+| Region | ap-southeast-2 (Sydney) |
+| Instance | `<instance-id>`, m7i-flex.large, 30 GB encrypted disk |
+| Fixed IP | 3.105.143.132 (`<allocation-id>`) |
+| Public address | https://3-105-143-132.sslip.io |
+| Security group | `<security-group-id>` (80 and 443 open, 22 from the owner only) |
+| Created | 2026-12-25 |
 
 ## Shape
 
