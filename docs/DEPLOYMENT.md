@@ -63,8 +63,9 @@ Vercel project `twiggy-genie` with root directory `apps/web` and these productio
 It also serves `/mcp` and `/api/eval/token`. Route handlers forward them to the server, because
 Vercel rewrites refused the `sslip.io` address (`DNS_HOSTNAME_RESOLVED_PRIVATE`).
 
-The project is not connected to Git. To deploy the committed code, export it into an empty folder
-and deploy from there:
+The project is connected to the GitHub repository, so a push to `main` builds and deploys the web
+app. The server is not part of that: deploy it first when a change needs both. To deploy the web app
+by hand, export the committed code into an empty folder and deploy from there:
 
 ```sh
 git archive HEAD | tar -x -C <empty folder>
