@@ -10,7 +10,15 @@ import {
   type ToolSet,
 } from 'ai';
 import { type SaidAllergies, saidAllergies } from '../domain/allergies.ts';
+import { type Asked, currentlyAsked, differenceNote } from '../domain/asked.ts';
 import { readReply } from '../domain/consent.ts';
+import {
+  checkedStream,
+  checkedText,
+  type Reason,
+  type ReplyFacts,
+  replyFacts,
+} from '../domain/grounding.ts';
 import { forModel, relevantHistory } from '../domain/history.ts';
 import { currentLimit } from '../domain/limit.ts';
 import {
@@ -40,6 +48,10 @@ export interface TurnContext {
   store: TurnStore;
   emit: Emit;
   log: (error: unknown, message: string) => void;
+  /** Allergies and budget saved in the profile. */
+  profile?: { allergens: readonly string[]; budget: number | null };
+  /** Told whenever a sentence from the model is held back. */
+  withheld?: (reason: Reason) => void;
 }
 
 export async function runTurn(
@@ -54,7 +66,15 @@ export async function runTurn(
   await store.append(conversationId, [userMessage]);
 
   const reply = action === 'confirm' ? 'yes' : action === 'decline' ? 'no' : readReply(message);
-  const turn = createTurn(context, saidAllergies([...history, userMessage]));
+  const allergies = saidAllergies([...history, userMessage]);
+  const saved = new Set(context.profile?.allergens ?? []);
+  const facts = replyFacts(
+    [...allergies.known, ...allergies.unverifiable].filter((word) => !saved.has(word)),
+  );
+  // Earlier replies count: what is kept of them was written by code or has passed the same check.
+  for (const earlier of [...history, userMessage]) facts.learn(earlier.content);
+  facts.learn(context.profile?.budget);
+  const turn = createTurn(context, allergies, facts);
 
   if (action === 'checkout') {
     // A button press needs no model: the preview is what lets the user confirm.
@@ -65,14 +85,18 @@ export async function runTurn(
     await turn.finish(say.NOTHING_PENDING);
   } else {
     const limit = currentLimit([...history, userMessage], say.ORDER_PLACED);
-    await turn.converse([...relevantHistory(history), userMessage], usage, limit);
+    facts.learn(limit);
+    const asked = currentlyAsked([...history, userMessage], say.ORDER_PLACED);
+    await turn.converse([...relevantHistory(history), userMessage], usage, limit, asked);
   }
   return usage;
 }
 
-function createTurn(context: TurnContext, allergies: SaidAllergies) {
+function createTurn(context: TurnContext, allergies: SaidAllergies, facts: ReplyFacts) {
   const { conversationId, store, emit, toolbox } = context;
   const dishNames = new Map<string, string>();
+  /** Dishes the model has taken out of the cart in this turn, so the user is told. */
+  const removed = new Map<string, string>();
   let calls = 0;
   let spoken = false;
 
@@ -82,6 +106,7 @@ function createTurn(context: TurnContext, allergies: SaidAllergies) {
     const started = Date.now();
     emit({ type: 'tool', id, tool, status: 'running', summary: '' });
     const outcome = await toolbox.call(tool, args);
+    facts.learn(outcome);
     await store.recordToolCall(conversationId, {
       tool,
       outcome: outcome.ok ? 'ok' : outcome.code,
@@ -143,6 +168,27 @@ function createTurn(context: TurnContext, allergies: SaidAllergies) {
   const dishName = (args: Record<string, unknown>): string =>
     dishNames.get(String(args.dish_id)) ?? 'that dish';
 
+  /**
+   * An add from the model. What it takes out is read from the cart beforehand, because the model
+   * may remove a dish without saying so.
+   */
+  async function addForModel(args: Record<string, unknown>) {
+    const id = String(args.dish_id);
+    const before = args.quantity === 0 ? await toolbox.call('view_cart', {}) : undefined;
+    const held = before?.ok
+      ? (before.data as Cart).items.find((item) => item.dish_id === id)
+      : undefined;
+    const checked = await addChecked(args);
+    if (checked.outcome?.ok) {
+      if (held) removed.set(id, held.name);
+      else if (args.quantity !== 0) removed.delete(id);
+    }
+    return checked;
+  }
+
+  const removalNote = (): string =>
+    removed.size > 0 ? say.removedFromCart([...removed.values()]) : '';
+
   /** The first dish holding something the user told Genie to avoid. */
   function forbidden(items: Pick<Cart['items'][number], 'dish_id' | 'name' | 'allergens'>[]) {
     for (const item of items) {
@@ -186,18 +232,22 @@ function createTurn(context: TurnContext, allergies: SaidAllergies) {
   }
 
   /** Turns a preview into the question to ask, or the reason not to ask it. */
-  function confirmation(preview: Preview, note?: unknown): { question: string; ask?: Pending } {
+  function confirmation(
+    preview: Preview,
+    note?: unknown,
+    asked?: Asked,
+  ): { question: string; ask?: Pending } {
     if (allergies.unverifiable.length > 0) {
       return { question: say.cannotCheck(allergies.unverifiable) };
     }
     const clash = forbidden(preview.items);
     if (clash) return { question: say.allergyStop(clash.item.name, clash.found) };
-    const summary = say.previewSummary(preview);
+    const words =
+      typeof note === 'string' ? checkedText(facts, note.trim().slice(0, NOTE_LENGTH)).trim() : '';
     return {
-      question:
-        typeof note === 'string' && note.trim()
-          ? `${note.trim().slice(0, NOTE_LENGTH)}\n\n${summary}`
-          : summary,
+      question: [words, differenceNote(asked, preview.items), say.previewSummary(preview)]
+        .filter(Boolean)
+        .join('\n\n'),
       ask: {
         kind: 'place',
         confirmationId: preview.confirmation_id,
@@ -241,7 +291,12 @@ function createTurn(context: TurnContext, allergies: SaidAllergies) {
       }
     },
 
-    async converse(messages: ModelMessage[], usage: ChatUsage, limit: number | undefined) {
+    async converse(
+      messages: ModelMessage[],
+      usage: ChatUsage,
+      limit: number | undefined,
+      asked: Asked | undefined,
+    ) {
       if (!context.model) {
         return finish('Genie has no language model configured yet.');
       }
@@ -267,7 +322,7 @@ function createTurn(context: TurnContext, allergies: SaidAllergies) {
         }
         let outcome: ToolOutcome;
         if (tool === 'add_to_cart') {
-          const checked = await addChecked(args);
+          const checked = await addForModel(args);
           if (!checked.outcome) {
             return { error: checked.refusal.code, message: checked.refusal.message };
           }
@@ -289,7 +344,7 @@ function createTurn(context: TurnContext, allergies: SaidAllergies) {
           return { error: outcome.code, message: outcome.message };
         }
         if (tool === 'preview_order') {
-          Object.assign(gate, confirmation(outcome.data as Preview, note));
+          Object.assign(gate, confirmation(outcome.data as Preview, note, asked));
         }
         return forModel(outcome.data);
       }
@@ -320,15 +375,24 @@ function createTurn(context: TurnContext, allergies: SaidAllergies) {
           onError: () => undefined,
         });
         let afterTool = false;
+        let held = 0;
+        const checked = checkedStream(facts, (reason) => {
+          held += 1;
+          context.withheld?.(reason);
+        });
+        const release = (words: string) => {
+          if (!words) return;
+          text(afterTool && spoken ? `\n\n${words}` : words);
+          afterTool = false;
+        };
         for await (const part of result.stream) {
           if (part.type === 'error') throw part.error;
           if (part.type === 'abort') throw new Error('The model took too long');
+          if (part.type === 'text-end' || part.type === 'tool-call') release(checked.flush());
           if (part.type === 'tool-result' || part.type === 'tool-error') afterTool = true;
-          if (part.type === 'text-delta' && part.text) {
-            text(afterTool && spoken ? `\n\n${part.text}` : part.text);
-            afterTool = false;
-          }
+          if (part.type === 'text-delta') release(checked.push(part.text));
         }
+        release(checked.flush());
         for (const step of await result.steps) {
           usage.model = step.response.modelId;
           usage.model_calls += 1;
@@ -337,23 +401,39 @@ function createTurn(context: TurnContext, allergies: SaidAllergies) {
         }
         await store.recordUsage(conversationId, usage, Date.now() - started);
 
-        const produced = (await result.responseMessages) as ModelMessage[];
-        if (gate.question) return finish(gate.question, gate.ask, produced);
+        const produced = withChecked((await result.responseMessages) as ModelMessage[], facts);
+        const note = removalNote();
+        const withNote = (words: string) => [note, words].filter(Boolean).join('\n\n');
+        if (gate.question) return finish(withNote(gate.question), gate.ask, produced);
         if (!spoken) {
-          return finish(
-            'I did not manage to finish that. Could you put it another way?',
-            undefined,
-            produced,
-          );
+          const words = held > 0 ? say.SEE_CARDS : note ? '' : say.UNFINISHED;
+          return finish(withNote(words), undefined, produced);
         }
+        if (note) return finish(note, undefined, produced);
         await store.append(conversationId, produced);
       } catch (error) {
         context.log(error, 'model turn failed');
+        const note = removalNote();
+        if (note) await finish(note);
         emit({ type: 'error', message: MODEL_FAILED });
         await store.append(conversationId, [{ role: 'assistant', content: MODEL_FAILED }]);
       }
     },
   };
+}
+
+/** What is remembered of the model's words is only what was shown. */
+function withChecked(messages: ModelMessage[], facts: ReplyFacts): ModelMessage[] {
+  return messages.map((message) => {
+    if (message.role !== 'assistant') return message;
+    if (typeof message.content === 'string') {
+      return { ...message, content: checkedText(facts, message.content) };
+    }
+    const content = message.content.map((part) =>
+      part.type === 'text' ? { ...part, text: checkedText(facts, part.text) } : part,
+    );
+    return { ...message, content };
+  });
 }
 
 /** Confirmation ids stay on the server: the browser only ever says yes or no. */

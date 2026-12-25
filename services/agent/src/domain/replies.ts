@@ -56,6 +56,9 @@ export const allergyStop = (dish: string, words: readonly string[]): string =>
 export const allergyRemoved = (dish: string, words: readonly string[]): string =>
   `I did not keep ${dish}: it contains ${listed(words)}, which you told me to avoid.`;
 
+export const removedFromCart = (dishes: readonly string[]): string =>
+  `I took ${listed(dishes)} out of your cart.`;
+
 export const cannotCheckOut = (reason: string): string => `I cannot check out yet. ${reason}`;
 
 export function cartUpdated(cart: Cart): string {
@@ -69,6 +72,9 @@ export const declined = {
   over_budget: 'Okay, I have not added it.',
   replace_cart: 'Okay, I have kept your cart as it was.',
 } as const;
+
+export const UNFINISHED = 'I did not manage to finish that. Could you put it another way?';
+export const SEE_CARDS = 'Here is what I found. The details are on the cards above.';
 
 export const NOTHING_PENDING =
   'There is nothing waiting for your confirmation. Tell me what you would like and I will show a fresh summary.';

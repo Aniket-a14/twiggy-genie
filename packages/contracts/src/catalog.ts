@@ -37,6 +37,10 @@ export const restaurantSchema = z.object({
 export type Restaurant = z.infer<typeof restaurantSchema>;
 
 const filters = {
+  veg_only: z
+    .boolean()
+    .optional()
+    .describe('Only vegetarian dishes. The profile diet is enforced whether or not this is set'),
   max_price: rupees.optional().describe('Highest price of a single dish, in rupees'),
   min_spice: z.int().min(0).max(5).optional().describe('0 is mild, 5 is hottest'),
   max_spice: z.int().min(0).max(5).optional(),
@@ -52,7 +56,9 @@ export const searchRequestSchema = z.object({
     .string()
     .max(100)
     .optional()
-    .describe('Words from a dish or restaurant name. Not for a diet, allergy or cuisine'),
+    .describe(
+      'Words from a dish or restaurant name, or a kind of food: dessert, meetha, chaat, spicy, jain. Finds them in every restaurant. Not for allergies',
+    ),
   cuisine: z.string().max(40).optional().describe('For example Chinese, Biryani, Desserts'),
   ...filters,
   max_total: rupees

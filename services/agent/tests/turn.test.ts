@@ -321,3 +321,53 @@ describe('an allergy mentioned only in chat', () => {
     expect(test.calls).toHaveLength(0);
   });
 });
+
+describe('a dish taken out of the cart', () => {
+  const remove = { tool: 'add_to_cart', args: { dish_id: 'D0001', quantity: 0, mode: 'set' } };
+  const note = 'I took Paneer Tikka out of your cart.';
+
+  it('is named to the user, even when the model does not say', async () => {
+    const genie = harness({});
+    await genie.send('add something sweet', [remove, { say: 'Anything else?' }]);
+    expect(genie.said()).toContain('Anything else?');
+    expect(genie.said()).toContain(note);
+    expect(genie.saved.at(-1)).toEqual({ role: 'assistant', content: note });
+  });
+
+  it('is named before a question the same turn ends with', async () => {
+    const genie = harness({
+      add_to_cart: (args) => (args.quantity === 0 ? ok(cart) : refused('BUDGET_EXCEEDED')),
+    });
+    await genie.send('swap it', [remove, { tool: 'add_to_cart', args: { dish_id: 'D0002' } }]);
+    expect(genie.said().indexOf(note)).toBe(0);
+    expect(genie.said()).toContain('over your budget');
+    expect(genie.pending()?.kind).toBe('over_budget');
+  });
+
+  it('is not claimed when the dish is put back', async () => {
+    const genie = harness({});
+    const back = { tool: 'add_to_cart', args: { dish_id: 'D0001', quantity: 2, mode: 'set' } };
+    await genie.send('make it two', [remove, back, { say: 'Two now.' }]);
+    expect(genie.said()).not.toContain('I took');
+  });
+});
+
+describe('what the user is told', () => {
+  it('is not a price the model made up', async () => {
+    const test = harness({});
+    await test.send('what is in my cart', [
+      { tool: 'view_cart' },
+      { say: 'Your total is ₹240. A brownie is only ₹15.' },
+    ]);
+    expect(test.said()).toContain('₹240');
+    expect(test.said()).not.toContain('₹15');
+    expect(JSON.stringify(test.saved.at(-1))).not.toContain('₹15');
+  });
+
+  it('includes that the order is not what was asked for', async () => {
+    const test = harness({ preview_order: () => ok(preview()) });
+    await test.send('a dessert please', [{ tool: 'preview_order' }]);
+    expect(test.said()).toContain('you asked for dessert');
+    expect(test.pending()).toMatchObject({ kind: 'place' });
+  });
+});

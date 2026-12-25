@@ -57,11 +57,11 @@ A new default address also becomes the ordering city. Unknown allergens are kept
 
 ## Catalogue
 
-| Method and path                 | Query                                                                                                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/restaurants`          | `query, cuisine, min_spice, max_spice, max_price, max_total, max_eta_minutes, min_rating, exclude_allergens` (comma separated), `include_closed, limit` (1–20, default 8) |
-| `GET /api/restaurants/:id/menu` | `min_spice, max_spice, max_price, exclude_allergens`                                                                                                                      |
-| `GET /api/dishes/:id`           |                                                                                                                                                                           |
+| Method and path                 | Query                                                                                                                                                                               |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/restaurants`          | `query, cuisine, veg_only, min_spice, max_spice, max_price, max_total, max_eta_minutes, min_rating, exclude_allergens` (comma separated), `include_closed, limit` (1–20, default 8) |
+| `GET /api/restaurants/:id/menu` | `veg_only, min_spice, max_spice, max_price, exclude_allergens`                                                                                                                      |
+| `GET /api/dishes/:id`           |                                                                                                                                                                                     |
 
 Search and menu use the signed-in user's city, diet and allergens. Unsafe dishes are left out.
 

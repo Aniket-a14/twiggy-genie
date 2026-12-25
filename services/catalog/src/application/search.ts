@@ -1,4 +1,10 @@
-import { type Profile, type SearchRequest, type SearchResponse, toPaise } from '@twiggy/contracts';
+import {
+  dishKind,
+  type Profile,
+  type SearchRequest,
+  type SearchResponse,
+  toPaise,
+} from '@twiggy/contracts';
 import type { Dish, Restaurant } from '../domain/model.ts';
 import { charge } from '../domain/pricing.ts';
 import type { CatalogRepository } from '../infrastructure/repository.ts';
@@ -15,7 +21,7 @@ export async function search(
 ): Promise<SearchResponse> {
   const inCity = await repository.restaurantsIn(profile.city);
   const restrictions = tighten(restrictionsOf(profile), request.exclude_allergens);
-  const words = (request.query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+  const words = wordsOf(request.query);
   const contains = (text: string) => words.every((word) => text.toLowerCase().includes(word));
 
   const candidates = inCity
@@ -32,6 +38,7 @@ export async function search(
   const byRestaurant = Map.groupBy(allDishes, (dish) => dish.restaurantId);
 
   const filtersDishes = [
+    request.veg_only || undefined,
     request.max_price,
     request.max_total,
     request.min_spice,
@@ -44,7 +51,7 @@ export async function search(
     const matching = (byRestaurant.get(restaurant.id) ?? []).filter(
       (dish) =>
         matchesFilters(dish, restrictions, request) &&
-        (words.length === 0 || namedByQuery || contains(dish.name)) &&
+        (words.length === 0 || namedByQuery || answers(dish, restaurant, words)) &&
         (request.max_total === undefined ||
           charge(dish.pricePaise).total <= toPaise(request.max_total)) &&
         (request.max_eta_minutes === undefined ||
@@ -82,6 +89,7 @@ export async function search(
  */
 function nothingFound(city: string, request: SearchRequest): string {
   const applied = [
+    request.veg_only && 'vegetarian dishes only',
     request.query && `name containing "${request.query}"`,
     request.cuisine && `cuisine "${request.cuisine}"`,
     request.max_price !== undefined && `dish price up to ₹${request.max_price}`,
@@ -93,6 +101,30 @@ function nothingFound(city: string, request: SearchRequest): string {
   ].filter(Boolean);
   if (applied.length === 0) return `No restaurant in ${city} is open right now.`;
   return `Nothing open in ${city} fits these filters on top of the saved diet and allergies: ${applied.join(', ')}. Other dishes may fit without them.`;
+}
+
+/** Words that say nothing about which dish is meant. */
+const FILLER = new Set(
+  'a any breakfast dinner dish dishes food for item items lunch meal some something'.split(' '),
+);
+
+const wordsOf = (query: string | undefined): string[] =>
+  (query ?? '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word && !FILLER.has(word));
+
+/** A dish answers a query by its name, by the kind of food asked for, or by being of the cuisine. */
+function answers(dish: Dish, restaurant: Restaurant, words: string[]): boolean {
+  if (restaurant.cuisine.toLowerCase() === words.join(' ')) return true;
+  const name = dish.name.toLowerCase();
+  return words.every((word) => {
+    if (name.includes(word) || dishKind(word)?.test(name)) return true;
+    if (word === 'jain') return dish.jainFriendly;
+    if (word === 'veg' || word === 'vegetarian') return dish.vegType === 'veg';
+    if (word === 'spicy' || word === 'teekha') return dish.spiceLevel >= 3;
+    return false;
+  });
 }
 
 const matchesCuisine = (restaurant: Restaurant, cuisine: string | undefined) =>

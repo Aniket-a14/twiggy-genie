@@ -4,6 +4,7 @@ import { isSafeToShow } from '../domain/eligibility.ts';
 import type { Dish } from '../domain/model.ts';
 
 export interface DishFilters {
+  veg_only?: boolean | undefined;
   max_price?: number | undefined;
   min_spice?: number | undefined;
   max_spice?: number | undefined;
@@ -23,6 +24,7 @@ export function tighten(restrictions: Restrictions, extra: readonly string[] = [
 export function matchesFilters(dish: Dish, restrictions: Restrictions, filters: DishFilters) {
   return (
     isSafeToShow(dish, restrictions) &&
+    (!filters.veg_only || dish.vegType === 'veg') &&
     (filters.max_price === undefined || dish.pricePaise <= toPaise(filters.max_price)) &&
     (filters.min_spice === undefined || dish.spiceLevel >= filters.min_spice) &&
     (filters.max_spice === undefined || dish.spiceLevel <= filters.max_spice)

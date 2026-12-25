@@ -69,3 +69,38 @@ describe('an empty search says which filters emptied it', () => {
     expect(result.notice).toBe('No restaurant in Pune is open right now.');
   });
 });
+
+describe('the veg filter', () => {
+  const eater: Profile = { ...profile, diet: 'nonveg' };
+  const chicken: Dish = { ...dish, id: 'D0002', name: 'Chicken Curry', vegType: 'nonveg' };
+  const both: CatalogRepository = { ...repository, dishesOf: async () => [dish, chicken] };
+  const names = async (request: Partial<SearchRequest>) => {
+    const result = await search(both, eater, { limit: 8, ...request }, 1170);
+    return result.restaurants.flatMap((found) => found.matching_dishes.map((match) => match.name));
+  };
+
+  it('leaves out other dishes for someone who eats them', async () => {
+    expect(await names({})).toContain('Chicken Curry');
+    expect(await names({ veg_only: true })).toEqual(['Idli Sambar']);
+  });
+
+  it('is named when nothing is left', async () => {
+    const meatOnly = { ...repository, dishesOf: async () => [chicken] };
+    const result = await search(meatOnly, eater, { limit: 8, veg_only: true }, 1170);
+    expect(result.restaurants).toEqual([]);
+    expect(result.notice).toContain('vegetarian dishes only');
+  });
+});
+
+describe('search words', () => {
+  const found = async (query: string) => (await find({ query })).total_restaurants;
+
+  it('knows a kind of food, a cuisine and a diet, not only names', async () => {
+    expect(await found('idli')).toBe(1);
+    expect(await found('south indian')).toBe(1);
+    expect(await found('breakfast idli')).toBe(1);
+    expect(await found('dessert')).toBe(0);
+    expect(await found('jain')).toBe(0);
+    expect(await found('spicy')).toBe(0);
+  });
+});

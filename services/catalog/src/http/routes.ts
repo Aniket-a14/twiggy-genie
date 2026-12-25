@@ -41,6 +41,7 @@ const list = z
   .transform((value) => value.split(',').filter(Boolean))
   .optional();
 const dishFilterQuery = {
+  veg_only: z.stringbool().optional(),
   max_price: number,
   min_spice: number,
   max_spice: number,

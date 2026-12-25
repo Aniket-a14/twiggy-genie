@@ -92,6 +92,11 @@ export function registerRoutes(app: Server, dependencies: AgentDependencies) {
             store,
             emit,
             log,
+            profile: {
+              allergens: [...profile.allergens, ...profile.unverifiable_allergens],
+              budget: profile.budget,
+            },
+            withheld: (reason) => request.log.info({ reason }, 'held back part of a reply'),
           },
           { message, action },
         );

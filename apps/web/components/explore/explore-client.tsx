@@ -99,6 +99,7 @@ export function ExploreClient() {
   const [maxTotal, setMaxTotal] = useState('');
   const [maxEta, setMaxEta] = useState('');
   const [spiceMode, setSpiceMode] = useState<'any' | 'spicy' | 'mild'>('any');
+  const [vegOnly, setVegOnly] = useState(false);
   const [includeClosed, setIncludeClosed] = useState(false);
   const [switchingCity, setSwitchingCity] = useState(false);
 
@@ -118,6 +119,7 @@ export function ExploreClient() {
     if (maxEta) params.set('max_eta_minutes', maxEta);
     if (spiceMode === 'spicy') params.set('min_spice', '3');
     if (spiceMode === 'mild') params.set('max_spice', '2');
+    if (vegOnly) params.set('veg_only', 'true');
     if (includeClosed) params.set('include_closed', 'true');
 
     try {
@@ -128,7 +130,7 @@ export function ExploreClient() {
     } finally {
       setLoading(false);
     }
-  }, [query, cuisine, minRating, maxTotal, maxEta, spiceMode, includeClosed]);
+  }, [query, cuisine, minRating, maxTotal, maxEta, spiceMode, vegOnly, includeClosed]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -168,11 +170,19 @@ export function ExploreClient() {
     setMaxTotal('');
     setMaxEta('');
     setSpiceMode('any');
+    setVegOnly(false);
     setIncludeClosed(false);
   }
 
   const hasFilters = Boolean(
-    query || cuisine || minRating || maxTotal || maxEta || spiceMode !== 'any' || includeClosed,
+    query ||
+      cuisine ||
+      minRating ||
+      maxTotal ||
+      maxEta ||
+      spiceMode !== 'any' ||
+      vegOnly ||
+      includeClosed,
   );
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const activeCity = data?.city ?? profile?.city ?? 'Bengaluru';
@@ -476,15 +486,26 @@ export function ExploreClient() {
                     </div>
                   </fieldset>
 
-                  <label className="flex cursor-pointer items-center gap-2 rounded-[2px] border border-ink/40 bg-thermal px-2.5 py-1.5 font-mono text-xs font-bold text-ink hover:border-ink hover:bg-bill-yellow/60">
-                    <input
-                      type="checkbox"
-                      checked={includeClosed}
-                      onChange={(event) => setIncludeClosed(event.target.checked)}
-                      className="accent-stamp"
-                    />
-                    <span>Show closed kitchens</span>
-                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <label className="flex cursor-pointer items-center gap-2 rounded-[2px] border border-ink/40 bg-thermal px-2.5 py-1.5 font-mono text-xs font-bold text-ink hover:border-ink hover:bg-bill-yellow/60">
+                      <input
+                        type="checkbox"
+                        checked={vegOnly}
+                        onChange={(event) => setVegOnly(event.target.checked)}
+                        className="accent-stamp"
+                      />
+                      <span>Veg only</span>
+                    </label>
+                    <label className="flex cursor-pointer items-center gap-2 rounded-[2px] border border-ink/40 bg-thermal px-2.5 py-1.5 font-mono text-xs font-bold text-ink hover:border-ink hover:bg-bill-yellow/60">
+                      <input
+                        type="checkbox"
+                        checked={includeClosed}
+                        onChange={(event) => setIncludeClosed(event.target.checked)}
+                        className="accent-stamp"
+                      />
+                      <span>Show closed kitchens</span>
+                    </label>
+                  </div>
                 </div>
               </div>
             </div>
