@@ -1,7 +1,7 @@
 'use client';
 
 import type { Conversation } from '@twiggy/contracts';
-import { ArrowUp, ChevronUp, History, Plus, Trash2, X } from 'lucide-react';
+import { ArrowUp, ChevronUp, History, Mic, Plus, Square, Trash2, X } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { BillRow, OrderSpikeIcon, RubberStamp } from '@/components/counter/paper-primitives';
@@ -14,7 +14,9 @@ import { Input } from '@/components/ui/field';
 import { api } from '@/lib/api';
 import { useCart } from '@/lib/use-cart';
 import { useChat } from '@/lib/use-chat';
+import { type OrderUpdate, useOrderUpdates } from '@/lib/use-order-updates';
 import { useProfile } from '@/lib/use-profile';
+import { useVoice } from '@/lib/use-voice';
 import { cn, rupee } from '@/lib/utils';
 
 type Summary = Pick<Conversation, 'id' | 'title' | 'updated_at'>;
@@ -49,6 +51,15 @@ export function Genie({
   const [justStamped, setJustStamped] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const checkoutFired = useRef(false);
+  const updates = useOrderUpdates(turns.length);
+  // A spoken request gets a spoken answer, until the user types again.
+  const spoken = useRef(false);
+  const voice = useVoice(setDraft, (text) => {
+    if (busy) return;
+    spoken.current = true;
+    send(text);
+    setDraft('');
+  });
 
   const loadChats = useCallback(() => {
     api<{ conversations: Summary[] }>('/api/genie/conversations')
@@ -65,9 +76,15 @@ export function Genie({
     if (prevBusy.current && !busy) {
       loadChats();
       setJustStamped(false);
+      const reply = turns.at(-1);
+      if (spoken.current && reply?.role === 'assistant') {
+        voice.speak(
+          reply.parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n'),
+        );
+      }
     }
     prevBusy.current = busy;
-  }, [busy, loadChats]);
+  }, [busy, loadChats, turns, voice.speak]);
 
   useEffect(() => {
     if (autoCheckout && !checkoutFired.current && cart && cart.items.length > 0 && cart.can_order) {
@@ -86,17 +103,19 @@ export function Genie({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [historyOpen]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when turns, confirmation, or mobile bill dock change.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when turns, order updates, confirmation, or mobile bill dock change.
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       end.current?.scrollIntoView({ block: 'end' });
     });
     return () => cancelAnimationFrame(id);
-  }, [turns, pending, cartOpen]);
+  }, [turns, updates, pending, cartOpen]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
+    spoken.current = false;
+    voice.hush();
     send(draft);
     setDraft('');
   }
@@ -129,6 +148,7 @@ export function Genie({
         : 'COUNTER READY';
 
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const isBill = pending === 'place' || pending === 'high_value';
 
   const cartPanel = (
     <CartPanel
@@ -423,8 +443,10 @@ export function Genie({
                 </div>
               )}
 
+              {updatesAt(updates, 0)}
+
               {/* Conversation Slips */}
-              {turns.map((turn) =>
+              {turns.map((turn, position) => [
                 turn.role === 'user' ? (
                   <div key={turn.id} className="flex justify-end">
                     <div className="w-fit max-w-[88%] rounded-[2px] border border-bill-yellow-line bg-bill-yellow px-3.5 py-2.5 shadow-slip-sm">
@@ -467,7 +489,8 @@ export function Genie({
                     })}
                   </div>
                 ),
-              )}
+                ...updatesAt(updates, position + 1),
+              ])}
 
               {/* Unmistakable Confirmation Bill — zero animation delay, immediate readability */}
               {pending && !busy && (
@@ -478,7 +501,9 @@ export function Genie({
                         {PENDING_COPY[pending]?.title ?? 'Confirm to continue'}
                       </p>
                       <p className="mt-0.5 font-mono text-[11px] text-ink/75">
-                        Single-use bill preview · nothing fires until you press Yes
+                        {isBill
+                          ? 'Single-use bill preview · nothing fires until you press Yes'
+                          : 'Nothing is ordered by answering this'}
                       </p>
                     </div>
                     <RubberStamp tone="stamp" rotate="-3deg" slam={justStamped}>
@@ -486,7 +511,7 @@ export function Genie({
                     </RubberStamp>
                   </div>
 
-                  {cart && cart.items.length > 0 && (
+                  {isBill && cart && cart.items.length > 0 && (
                     <div className="mt-2.5 space-y-1 border-b border-dashed border-stamp/40 pb-2.5">
                       {cart.restaurant && (
                         <p className="font-mono text-xs font-bold text-ink">
@@ -499,9 +524,7 @@ export function Genie({
                   )}
 
                   <div className="mt-3 flex flex-wrap gap-2.5">
-                    <Button onClick={handleConfirm}>
-                      {pending === 'place' || pending === 'high_value' ? 'Yes, place it' : 'Yes'}
-                    </Button>
+                    <Button onClick={handleConfirm}>{isBill ? 'Yes, place it' : 'Yes'}</Button>
                     <Button variant="outline" onClick={() => send('No', 'decline')}>
                       No
                     </Button>
@@ -546,6 +569,17 @@ export function Genie({
               </div>
             )}
 
+            {(voice.listening || voice.problem) && (
+              <p
+                role="status"
+                className="border-t border-ink/35 bg-bill-yellow px-3.5 py-1.5 font-mono text-[11px] font-bold text-ink"
+              >
+                {voice.listening
+                  ? 'Listening… your browser’s speech service turns this into text.'
+                  : voice.problem}
+              </p>
+            )}
+
             {/* Order Pad Bottom Composer */}
             <form
               onSubmit={submit}
@@ -567,6 +601,28 @@ export function Genie({
                 placeholder="Ask in English or Hinglish…"
                 aria-label="Message to Genie"
               />
+              {voice.supported && (
+                <button
+                  type="button"
+                  onClick={voice.toggle}
+                  disabled={busy}
+                  aria-pressed={voice.listening}
+                  aria-label={voice.listening ? 'Stop listening' : 'Order by voice'}
+                  title="Order by voice. Your browser’s speech service hears the audio."
+                  className={cn(
+                    'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border shadow-slip-sm disabled:cursor-default disabled:opacity-50',
+                    voice.listening
+                      ? 'border-stamp-dark bg-stamp text-thermal'
+                      : 'border-ink/40 bg-thermal text-ink hover:bg-bill-yellow',
+                  )}
+                >
+                  {voice.listening ? (
+                    <Square className="size-3.5 fill-current" aria-hidden="true" />
+                  ) : (
+                    <Mic className="size-4" aria-hidden="true" />
+                  )}
+                </button>
+              )}
               <Button
                 type="submit"
                 size="icon"
@@ -590,6 +646,36 @@ export function Genie({
       </div>
     </div>
   );
+}
+
+const UPDATE_TEXT: Record<OrderUpdate['status'], string> = {
+  PLACED: 'sent to the kitchen',
+  ACCEPTED: 'accepted by the kitchen',
+  PREPARING: 'being prepared',
+  OUT_FOR_DELIVERY: 'out for delivery',
+  DELIVERED: 'delivered',
+  CANCELLED: 'cancelled',
+};
+
+/** Live order status, pushed into the chat as it changes. */
+function updatesAt(updates: OrderUpdate[], position: number) {
+  return updates
+    .filter((update) => update.after === position)
+    .map((update) => (
+      <div
+        key={update.key}
+        role="status"
+        className="animate-slip-feed flex w-fit max-w-[95%] flex-wrap items-center gap-x-2 gap-y-1 border-l-4 border-veg bg-thermal px-3 py-2 font-mono text-xs text-ink shadow-slip-sm"
+      >
+        <span className="font-bold text-veg uppercase">Order update</span>
+        <span>
+          {update.restaurant}: <strong>{UPDATE_TEXT[update.status]}</strong>
+        </span>
+        <Link href="/orders" className="underline underline-offset-4 hover:text-stamp">
+          Track
+        </Link>
+      </div>
+    ));
 }
 
 /** Genie marks amounts and names with **bold**. Nothing else is interpreted. */

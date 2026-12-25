@@ -44,6 +44,8 @@ test('sign up, fill the cart, confirm with Genie and see the order', async ({ pa
   await page.getByRole('button', { name: 'Yes, place it' }).click();
   await expect(page.getByText(/your order is placed/)).toBeVisible();
   await expect(page.getByText('place_order', { exact: true })).toBeVisible();
+  // The order's progress reaches the chat without a reload.
+  await expect(page.getByText('Order update').first()).toBeVisible();
 
   // "New" must leave a chat that was started on this page, not only one opened from history.
   await expect(page).toHaveURL(/\?c=/);
