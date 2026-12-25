@@ -72,10 +72,27 @@ export async function search(
     restaurants: results.slice(0, request.limit),
     total_restaurants: results.length,
     available_cuisines: [...new Set(inCity.map((restaurant) => restaurant.cuisine))].sort(),
-    notice: results.length
-      ? unverifiableNotice(restrictions)
-      : `Nothing in ${profile.city} matches all of these filters together with the saved diet and allergens.`,
+    notice: results.length ? unverifiableNotice(restrictions) : nothingFound(profile.city, request),
   };
+}
+
+/**
+ * Names the filters in force. The caller may not have set all of them (Genie adds the limit the
+ * user stated), and without their names an empty result reads as "nothing suits your diet".
+ */
+function nothingFound(city: string, request: SearchRequest): string {
+  const applied = [
+    request.query && `name containing "${request.query}"`,
+    request.cuisine && `cuisine "${request.cuisine}"`,
+    request.max_price !== undefined && `dish price up to ₹${request.max_price}`,
+    request.max_total !== undefined && `total with fee and tax up to ₹${request.max_total}`,
+    request.min_spice !== undefined && `spice level at least ${request.min_spice}`,
+    request.max_spice !== undefined && `spice level at most ${request.max_spice}`,
+    request.max_eta_minutes !== undefined && `delivery within ${request.max_eta_minutes} minutes`,
+    request.min_rating !== undefined && `rating at least ${request.min_rating}`,
+  ].filter(Boolean);
+  if (applied.length === 0) return `No restaurant in ${city} is open right now.`;
+  return `Nothing open in ${city} fits these filters on top of the saved diet and allergies: ${applied.join(', ')}. Other dishes may fit without them.`;
 }
 
 const matchesCuisine = (restaurant: Restaurant, cuisine: string | undefined) =>

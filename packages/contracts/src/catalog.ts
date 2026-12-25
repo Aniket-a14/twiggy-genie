@@ -48,7 +48,11 @@ const filters = {
 };
 
 export const searchRequestSchema = z.object({
-  query: z.string().max(100).optional().describe('Words from a dish or restaurant name'),
+  query: z
+    .string()
+    .max(100)
+    .optional()
+    .describe('Words from a dish or restaurant name. Not for a diet, allergy or cuisine'),
   cuisine: z.string().max(40).optional().describe('For example Chinese, Biryani, Desserts'),
   ...filters,
   max_total: rupees
