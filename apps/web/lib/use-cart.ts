@@ -38,5 +38,18 @@ export function useCart() {
     }
   }, []);
 
-  return { cart, error, refresh, change, clear };
+  const removeFriend = useCallback(
+    async (friendId: string, dishId: string) => {
+      setError('');
+      try {
+        await api(`/api/twiggy/cart/group-items/${friendId}/${dishId}`, { method: 'DELETE' });
+        refresh();
+      } catch (failure) {
+        setError(message(failure));
+      }
+    },
+    [refresh],
+  );
+
+  return { cart, error, refresh, change, clear, removeFriend };
 }

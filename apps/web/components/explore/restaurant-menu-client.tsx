@@ -83,7 +83,7 @@ function TickButton({
 
 export function RestaurantMenuClient({ restaurantId }: { restaurantId: string }) {
   const router = useRouter();
-  const { cart, error: cartError, change, clear } = useCart();
+  const { cart, error: cartError, refresh, change, clear, removeFriend } = useCart();
 
   const [menu, setMenu] = useState<MenuResponse>();
   const [loading, setLoading] = useState(true);
@@ -145,6 +145,8 @@ export function RestaurantMenuClient({ restaurantId }: { restaurantId: string })
 
   const cartPanel = (
     <CartPanel
+      onRefresh={refresh}
+      onRemoveFriend={removeFriend}
       cart={cart}
       error={cartError}
       busy={false}

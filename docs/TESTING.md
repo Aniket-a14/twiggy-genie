@@ -27,5 +27,6 @@ Genie's gate tests use a fake model, so they do not depend on how a real one beh
 
 ## Not covered
 
-No load test. Claude Desktop and Cursor connections have not been tried. The CI workflow is written
+No load test. The MCP server has been used from Claude Code and the Inspector; Claude Desktop and Cursor have
+not been tried. The CI workflow is written
 but has not run, because the repository is not published yet.

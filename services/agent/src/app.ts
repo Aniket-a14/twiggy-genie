@@ -10,12 +10,14 @@ import {
 import { registerRoutes } from './http/routes.ts';
 import { configuredModel, type ModelConfig } from './infrastructure/models.ts';
 import { createConversationStore } from './infrastructure/store.ts';
+import { createWeather } from './infrastructure/weather.ts';
 
 export interface AgentConfig extends BaseConfig, ModelConfig {
   DATABASE_URL: string;
   IDENTITY_URL: string;
   MCP_URL: string;
   ORDER_URL: string;
+  WEATHER_URL?: string | undefined;
   OPENING_HOURS_CLOCK?: string | undefined;
 }
 
@@ -46,6 +48,7 @@ export async function buildAgent(config: AgentConfig) {
     model,
     mcpUrl: `${config.MCP_URL}/mcp`,
     fixedClock: config.OPENING_HOURS_CLOCK,
+    weather: createWeather(config.WEATHER_URL ?? 'https://api.open-meteo.com/v1/forecast'),
   });
 
   const purging = setInterval(

@@ -132,6 +132,8 @@ flowchart TB
   saving an allergy already saved, is held back. A dish the model takes out of the cart is named to
   the user by code.
 - Facts come from typed lookups in the database, not from retrieval over embedded text.
+- Suggestions are made from the time of day and the weather, then each is searched for, so only what
+  this user can order is offered.
 - Only the last 40 messages are sent to the model, with older tool results shortened.
 - If a model fails or says nothing for 20 seconds, the next one in the chain is asked, as long as no
   output has been sent yet.
@@ -165,6 +167,14 @@ one order. Above ₹2,000, `place_order` refuses until called again with `approv
 
 Failure before the order is written releases the lock and the claim. After it, the order stands and
 the outbox retries clearing the cart; the user's next preview waits for that first.
+
+## Group orders
+
+The host's cart is the shared order: a friend's line is stored with who added it and the diet rules
+it was checked against. Catalog applies those rules to that line in every quote, so preview and
+placement check each dish against the person who will eat it. The host's budget, preview,
+confirmation and second approval above ₹2,000 are unchanged, and a friend adding after a preview
+voids its confirmation.
 
 ## Order lifecycle
 

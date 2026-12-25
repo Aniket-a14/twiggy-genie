@@ -2,7 +2,7 @@
 
 import { ArrowLeft, Check } from 'lucide-react';
 import Link from 'next/link';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { DishPhoto } from '@/components/counter/dish-photo';
 import { CounterFooter } from '@/components/counter/footer';
 import {
@@ -23,6 +23,12 @@ const COUNTER_NOTES = [
   'Full bill with delivery and tax is shown before you press Yes',
 ];
 
+/** Where to go once signed in: only a shared order's page is accepted from the address. */
+function destination(): string {
+  const next = new URLSearchParams(window.location.search).get('next');
+  return next && /^\/join\/[\w-]+$/.test(next) ? next : '/';
+}
+
 export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [account, setAccount] = useState({ name: '', email: '', password: '' });
   const [food, setFood] = useState<FoodProfile>({
@@ -34,6 +40,12 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const joining = mode === 'register';
+  const [onward, setOnward] = useState('');
+  // Someone invited to an order keeps their invitation when they switch between the two forms.
+  useEffect(() => {
+    const next = destination();
+    if (next !== '/') setOnward(`?next=${next}`);
+  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -44,7 +56,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         ? { ...account, ...food, budget: food.budget ? Number(food.budget) : null }
         : { email: account.email, password: account.password };
       await api(`/api/auth/${mode}`, { body });
-      window.location.assign('/');
+      window.location.assign(destination());
     } catch (failure) {
       setError(message(failure));
       setBusy(false);
@@ -182,7 +194,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
                 {joining ? 'Already have an account? ' : 'New at the counter? '}
                 <Link
                   className="font-bold text-stamp underline underline-offset-4 hover:text-stamp-dark"
-                  href={joining ? '/login' : '/signup'}
+                  href={`${joining ? '/login' : '/signup'}${onward}`}
                 >
                   {joining ? 'Sign in' : 'Create an account'}
                 </Link>

@@ -16,6 +16,7 @@ import { useCart } from '@/lib/use-cart';
 import { useChat } from '@/lib/use-chat';
 import { type OrderUpdate, useOrderUpdates } from '@/lib/use-order-updates';
 import { useProfile } from '@/lib/use-profile';
+import { useSuggestions } from '@/lib/use-suggestions';
 import { useUsual } from '@/lib/use-usual';
 import { useVoice } from '@/lib/use-voice';
 import { cn, rupee } from '@/lib/utils';
@@ -42,7 +43,7 @@ export function Genie({
   conversationId: string | undefined;
   autoCheckout?: boolean;
 }) {
-  const { cart, error: cartError, refresh, change, clear } = useCart();
+  const { cart, error: cartError, refresh, change, clear, removeFriend } = useCart();
   const { profile } = useProfile();
   const { turns, pending, busy, error, send } = useChat(conversationId, refresh);
   const [draft, setDraft] = useState('');
@@ -54,6 +55,7 @@ export function Genie({
   const checkoutFired = useRef(false);
   const updates = useOrderUpdates(turns.length);
   const usual = useUsual();
+  const moment = useSuggestions();
   // A spoken request gets a spoken answer, until the user types again.
   const spoken = useRef(false);
   const voice = useVoice(setDraft, (text) => {
@@ -154,6 +156,8 @@ export function Genie({
 
   const cartPanel = (
     <CartPanel
+      onRefresh={refresh}
+      onRemoveFriend={removeFriend}
       cart={cart}
       error={cartError}
       busy={busy}
@@ -426,22 +430,45 @@ export function Genie({
                     <p className="font-mono text-[11px] font-bold text-muted uppercase">
                       Try calling out an order:
                     </p>
+                    {moment && moment.ideas.length > 0 && (
+                      <p className="font-mono text-[11px] text-ink/80">
+                        It is {moment.meal} time in {moment.city}
+                        {moment.weather && (
+                          <>
+                            , {moment.weather.temperature_c}°C
+                            {moment.weather.raining ? ' and raining' : ''} (weather:{' '}
+                            <a
+                              href="https://open-meteo.com/"
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline"
+                            >
+                              Open-Meteo
+                            </a>
+                            )
+                          </>
+                        )}
+                        .
+                      </p>
+                    )}
                     <div className="divide-y divide-dashed divide-ink/30 border-y border-ink/35 bg-thermal/90">
-                      {[...(usual ? [`Get me my usual from ${usual}`] : []), ...SAMPLE_ORDERS].map(
-                        (prompt) => (
-                          <button
-                            key={prompt}
-                            type="button"
-                            onClick={() => send(prompt)}
-                            className="group flex w-full cursor-pointer items-baseline justify-between gap-3 px-2.5 py-2.5 text-left transition-colors hover:bg-bill-yellow"
-                          >
-                            <span className="font-hand text-base leading-snug font-bold text-ballpoint group-hover:text-ink sm:text-lg">
-                              “{prompt}”
-                            </span>
-                            <span className="shrink-0 font-mono text-xs font-bold text-ink">→</span>
-                          </button>
-                        ),
-                      )}
+                      {[
+                        ...(usual ? [`Get me my usual from ${usual}`] : []),
+                        ...(moment?.ideas.map((idea) => idea.message) ?? []),
+                        ...SAMPLE_ORDERS,
+                      ].map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => send(prompt)}
+                          className="group flex w-full cursor-pointer items-baseline justify-between gap-3 px-2.5 py-2.5 text-left transition-colors hover:bg-bill-yellow"
+                        >
+                          <span className="font-hand text-base leading-snug font-bold text-ballpoint group-hover:text-ink sm:text-lg">
+                            “{prompt}”
+                          </span>
+                          <span className="shrink-0 font-mono text-xs font-bold text-ink">→</span>
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>
