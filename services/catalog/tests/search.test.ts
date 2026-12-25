@@ -69,3 +69,16 @@ describe('an empty search says which filters emptied it', () => {
     expect(result.notice).toBe('No restaurant in Pune is open right now.');
   });
 });
+
+describe('search words', () => {
+  const found = async (query: string) => (await find({ query })).total_restaurants;
+
+  it('knows a kind of food, a cuisine and a diet, not only names', async () => {
+    expect(await found('idli')).toBe(1);
+    expect(await found('south indian')).toBe(1);
+    expect(await found('breakfast idli')).toBe(1);
+    expect(await found('dessert')).toBe(0);
+    expect(await found('jain')).toBe(0);
+    expect(await found('spicy')).toBe(0);
+  });
+});

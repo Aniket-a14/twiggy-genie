@@ -321,3 +321,23 @@ describe('an allergy mentioned only in chat', () => {
     expect(test.calls).toHaveLength(0);
   });
 });
+
+describe('what the user is told', () => {
+  it('is not a price the model made up', async () => {
+    const test = harness({});
+    await test.send('what is in my cart', [
+      { tool: 'view_cart' },
+      { say: 'Your total is ₹240. A brownie is only ₹15.' },
+    ]);
+    expect(test.said()).toContain('₹240');
+    expect(test.said()).not.toContain('₹15');
+    expect(JSON.stringify(test.saved.at(-1))).not.toContain('₹15');
+  });
+
+  it('includes that the order is not what was asked for', async () => {
+    const test = harness({ preview_order: () => ok(preview()) });
+    await test.send('a dessert please', [{ tool: 'preview_order' }]);
+    expect(test.said()).toContain('you asked for dessert');
+    expect(test.pending()).toMatchObject({ kind: 'place' });
+  });
+});

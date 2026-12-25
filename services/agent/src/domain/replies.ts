@@ -70,6 +70,9 @@ export const declined = {
   replace_cart: 'Okay, I have kept your cart as it was.',
 } as const;
 
+export const UNFINISHED = 'I did not manage to finish that. Could you put it another way?';
+export const SEE_CARDS = 'Here is what I found. The details are on the cards above.';
+
 export const NOTHING_PENDING =
   'There is nothing waiting for your confirmation. Tell me what you would like and I will show a fresh summary.';
 

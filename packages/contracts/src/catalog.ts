@@ -52,7 +52,9 @@ export const searchRequestSchema = z.object({
     .string()
     .max(100)
     .optional()
-    .describe('Words from a dish or restaurant name. Not for a diet, allergy or cuisine'),
+    .describe(
+      'Words from a dish or restaurant name, or a kind of food: dessert, meetha, chaat, spicy, jain. Finds them in every restaurant. Not for allergies',
+    ),
   cuisine: z.string().max(40).optional().describe('For example Chinese, Biryani, Desserts'),
   ...filters,
   max_total: rupees

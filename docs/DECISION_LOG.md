@@ -226,3 +226,11 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Context: in the browser test the model answered "Check out my cart" by describing the cart, so no confirmation appeared.
 - Selected: the button sends a `checkout` action, and code calls `preview_order` and writes the summary.
 - Reason: a button should always do what it says, and it costs no model call.
+
+## SAFE-007 Check what Genie says instead of retrieving more (no vector RAG)
+
+- Status: Implemented (2026-12-25), approved by the owner.
+- Context: two evaluation runs showed wrong statements made while the right data was at hand, such as advising users to save an allergy already saved, or giving a dish that was not asked for without saying so.
+- Selected: code holds back any sentence from the model that states a price or numbered restaurant name it was never told, or that advises saving an already saved allergy. Code adds a line to the order summary when the dishes are not what was asked for. Menu search also matches kinds of food (dessert, meetha, spicy, jain).
+- Alternative not taken: retrieval over dish and restaurant descriptions. Facts already come from tool calls, and descriptions are restaurant-written text that is deliberately never sent to a model.
+- Trade-offs: a true figure the model worked out itself (such as money left under a budget) is also held back. Restaurant names are recognised by this dataset's "Name 12" form. The food words are a fixed list.

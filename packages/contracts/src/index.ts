@@ -2,6 +2,7 @@ export * from './cart.ts';
 export * from './catalog.ts';
 export * from './chat.ts';
 export * from './errors.ts';
+export * from './food.ts';
 export * from './identity.ts';
 export * from './money.ts';
 export * from './order.ts';
