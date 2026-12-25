@@ -56,6 +56,9 @@ export const allergyStop = (dish: string, words: readonly string[]): string =>
 export const allergyRemoved = (dish: string, words: readonly string[]): string =>
   `I did not keep ${dish}: it contains ${listed(words)}, which you told me to avoid.`;
 
+export const removedFromCart = (dishes: readonly string[]): string =>
+  `I took ${listed(dishes)} out of your cart.`;
+
 export const cannotCheckOut = (reason: string): string => `I cannot check out yet. ${reason}`;
 
 export function cartUpdated(cart: Cart): string {

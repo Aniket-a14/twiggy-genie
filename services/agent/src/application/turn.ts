@@ -95,6 +95,8 @@ export async function runTurn(
 function createTurn(context: TurnContext, allergies: SaidAllergies, facts: ReplyFacts) {
   const { conversationId, store, emit, toolbox } = context;
   const dishNames = new Map<string, string>();
+  /** Dishes the model has taken out of the cart in this turn, so the user is told. */
+  const removed = new Map<string, string>();
   let calls = 0;
   let spoken = false;
 
@@ -165,6 +167,27 @@ function createTurn(context: TurnContext, allergies: SaidAllergies, facts: Reply
 
   const dishName = (args: Record<string, unknown>): string =>
     dishNames.get(String(args.dish_id)) ?? 'that dish';
+
+  /**
+   * An add from the model. What it takes out is read from the cart beforehand, because the model
+   * may remove a dish without saying so.
+   */
+  async function addForModel(args: Record<string, unknown>) {
+    const id = String(args.dish_id);
+    const before = args.quantity === 0 ? await toolbox.call('view_cart', {}) : undefined;
+    const held = before?.ok
+      ? (before.data as Cart).items.find((item) => item.dish_id === id)
+      : undefined;
+    const checked = await addChecked(args);
+    if (checked.outcome?.ok) {
+      if (held) removed.set(id, held.name);
+      else if (args.quantity !== 0) removed.delete(id);
+    }
+    return checked;
+  }
+
+  const removalNote = (): string =>
+    removed.size > 0 ? say.removedFromCart([...removed.values()]) : '';
 
   /** The first dish holding something the user told Genie to avoid. */
   function forbidden(items: Pick<Cart['items'][number], 'dish_id' | 'name' | 'allergens'>[]) {
@@ -299,7 +322,7 @@ function createTurn(context: TurnContext, allergies: SaidAllergies, facts: Reply
         }
         let outcome: ToolOutcome;
         if (tool === 'add_to_cart') {
-          const checked = await addChecked(args);
+          const checked = await addForModel(args);
           if (!checked.outcome) {
             return { error: checked.refusal.code, message: checked.refusal.message };
           }
@@ -379,13 +402,19 @@ function createTurn(context: TurnContext, allergies: SaidAllergies, facts: Reply
         await store.recordUsage(conversationId, usage, Date.now() - started);
 
         const produced = withChecked((await result.responseMessages) as ModelMessage[], facts);
-        if (gate.question) return finish(gate.question, gate.ask, produced);
+        const note = removalNote();
+        const withNote = (words: string) => [note, words].filter(Boolean).join('\n\n');
+        if (gate.question) return finish(withNote(gate.question), gate.ask, produced);
         if (!spoken) {
-          return finish(held > 0 ? say.SEE_CARDS : say.UNFINISHED, undefined, produced);
+          const words = held > 0 ? say.SEE_CARDS : note ? '' : say.UNFINISHED;
+          return finish(withNote(words), undefined, produced);
         }
+        if (note) return finish(note, undefined, produced);
         await store.append(conversationId, produced);
       } catch (error) {
         context.log(error, 'model turn failed');
+        const note = removalNote();
+        if (note) await finish(note);
         emit({ type: 'error', message: MODEL_FAILED });
         await store.append(conversationId, [{ role: 'assistant', content: MODEL_FAILED }]);
       }
