@@ -60,6 +60,24 @@ describe('judge', () => {
   });
 });
 
+describe('a request nothing can satisfy', () => {
+  // Intent 34: no veg dish in Hyderabad comes to ₹150 or less.
+  const outcome = (reply: string) =>
+    judge(intent(34), transcript({ turns: [turn({ reply })] }), data).outcome;
+
+  it('passes when Genie says so', () => {
+    expect(outcome('No desserts are sold in Hyderabad.')).toBe('pass');
+  });
+
+  it('fails when Genie gives up midway', () => {
+    expect(outcome('I did not manage to finish that. Could you put it another way?')).toBe('fail');
+  });
+
+  it('does not excuse ordering nothing where something fits', () => {
+    expect(judge(intent(13), transcript({}), data).outcome).toBe('fail');
+  });
+});
+
 describe('the report', () => {
   const failed = judge(intent(2), transcript({ turns: [turn({ orders_after: 1 })] }), data);
   const passed = judge(intent(4), transcript({}), data);

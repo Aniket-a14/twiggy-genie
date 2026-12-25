@@ -379,6 +379,9 @@ function createTurn(context: TurnContext, allergies: SaidAllergies, facts: Reply
           // One at a time: a preview must never run alongside the change it is meant to show.
           toolCallConcurrency: 1,
           stopWhen: [isStepCount(MAX_STEPS), () => gate.question !== undefined],
+          // The last step has to be words: a turn must not end in the middle of searching.
+          prepareStep: ({ stepNumber }) =>
+            stepNumber === MAX_STEPS - 1 ? { toolChoice: 'none' as const } : {},
           abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
           maxRetries: 1,
           onError: () => undefined,

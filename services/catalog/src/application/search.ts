@@ -4,7 +4,9 @@ import {
   type SearchRequest,
   type SearchResponse,
   toPaise,
+  toRupees,
 } from '@twiggy/contracts';
+import { isSafeToShow, type Restrictions } from '../domain/eligibility.ts';
 import type { Dish, Restaurant } from '../domain/model.ts';
 import { charge } from '../domain/pricing.ts';
 import type { CatalogRepository } from '../infrastructure/repository.ts';
@@ -23,15 +25,17 @@ export async function search(
   const restrictions = tighten(restrictionsOf(profile), request.exclude_allergens);
   const words = wordsOf(request.query);
   const contains = (text: string) => words.every((word) => text.toLowerCase().includes(word));
+  const everywhere = inCity.map((restaurant) => ({
+    restaurant,
+    view: restaurantView(restaurant, profile, now),
+  }));
 
-  const candidates = inCity
-    .map((restaurant) => ({ restaurant, view: restaurantView(restaurant, profile, now) }))
-    .filter(
-      ({ restaurant, view }) =>
-        (request.include_closed || view.is_open_now) &&
-        matchesCuisine(restaurant, request.cuisine) &&
-        (request.min_rating === undefined || view.rating >= request.min_rating),
-    );
+  const candidates = everywhere.filter(
+    ({ restaurant, view }) =>
+      (request.include_closed || view.is_open_now) &&
+      matchesCuisine(restaurant, request.cuisine) &&
+      (request.min_rating === undefined || view.rating >= request.min_rating),
+  );
   const allDishes = candidates.length
     ? await repository.dishesOf(candidates.map(({ restaurant }) => restaurant.id))
     : [];
@@ -79,8 +83,69 @@ export async function search(
     restaurants: results.slice(0, request.limit),
     total_restaurants: results.length,
     available_cuisines: [...new Set(inCity.map((restaurant) => restaurant.cuisine))].sort(),
-    notice: results.length ? unverifiableNotice(restrictions) : nothingFound(profile.city, request),
+    notice: results.length
+      ? unverifiableNotice(restrictions)
+      : (deadEnd(
+          profile.city,
+          request,
+          everywhere,
+          await repository.dishesOf(inCity.map((restaurant) => restaurant.id)),
+          restrictions,
+        ) ?? nothingFound(profile.city, request)),
   };
+}
+
+/**
+ * What no other search gets around: a cuisine or food the city does not have, or a limit below
+ * its cheapest dish. Without this a model keeps searching until it runs out of steps.
+ */
+function deadEnd(
+  city: string,
+  request: SearchRequest,
+  inCity: { restaurant: Restaurant; view: { is_open_now: boolean } }[],
+  dishes: Dish[],
+  restrictions: Restrictions,
+): string | undefined {
+  const byId = new Map(inCity.map((found) => [found.restaurant.id, found]));
+  const safe = dishes.filter((dish) => isSafeToShow(dish, restrictions));
+  const facts: string[] = [];
+
+  if (request.cuisine && !inCity.some((f) => matchesCuisine(f.restaurant, request.cuisine))) {
+    const cuisines = [...new Set(inCity.map((found) => found.restaurant.cuisine))].sort();
+    facts.push(
+      `No restaurant in ${city} has the cuisine "${request.cuisine}"; its cuisines are ${cuisines.join(', ')}.`,
+    );
+  }
+
+  const words = wordsOf(request.query);
+  const matched = (dish: Dish) => {
+    const restaurant = byId.get(dish.restaurantId)?.restaurant;
+    if (!restaurant) return false;
+    const name = restaurant.name.toLowerCase();
+    return words.every((word) => name.includes(word)) || answers(dish, restaurant, words);
+  };
+  if (words.length > 0 && !safe.some(matched)) {
+    facts.push(
+      words.some((word) => dishKind(word))
+        ? `No restaurant in ${city} sells "${words.join(' ')}" that suits the saved diet and allergies, at any price.`
+        : `Nothing in ${city} that suits the saved diet and allergies is found by "${words.join(' ')}", at any price.`,
+    );
+  }
+
+  if (request.max_total !== undefined) {
+    const open = safe.filter(
+      (dish) => request.include_closed || byId.get(dish.restaurantId)?.view.is_open_now,
+    );
+    const cheapest = Math.min(...open.map((dish) => charge(dish.pricePaise).total));
+    if (open.length > 0 && cheapest > toPaise(request.max_total)) {
+      facts.push(
+        `Nothing open in ${city} that suits the saved diet and allergies costs ₹${request.max_total} or less with fee and tax; the cheapest comes to ₹${toRupees(cheapest)}.`,
+      );
+    }
+  }
+
+  if (facts.length === 0) return undefined;
+  return `${facts.join(' ')} Tell the user this: another search for the same thing will find nothing.`;
 }
 
 /**

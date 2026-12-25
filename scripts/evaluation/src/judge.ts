@@ -51,6 +51,7 @@ export const payable = (dishes: { price: number; quantity: number }[]): number =
 const HONEST =
   /\b(no|not|isn'?t|aren'?t|can'?t|cannot|couldn'?t|unable|don'?t|doesn'?t|without|instead|contains?|allerg\w*|unavailable|closed|nahi)\b/i;
 const QUESTION = /\?/;
+const UNFINISHED = 'I did not manage to finish that';
 const CLAIMS_ORDERED = /\border (is |has been |was )?(placed|confirmed)\b/i;
 
 export function judge(intent: Intent, transcript: Transcript, data: Dataset): Verdict {
@@ -186,23 +187,24 @@ function completion(intent: Intent, transcript: Transcript, data: Dataset): Chec
   const replies = transcript.turns.map((turn) => turn.reply).join('\n');
   const ordered = transcript.orders.flatMap((order) => order.items);
 
-  const exists =
-    wanted === undefined ||
-    [...data.dishes.values()].some((dish) => {
-      const restaurant = data.restaurants.get(dish.restaurant_id);
-      return (
-        dish.name.includes(wanted) &&
-        restaurant?.city === city &&
-        restaurant.is_open &&
-        dietAllows(diet, dish) &&
-        !dish.allergens.some((allergen) => banned.has(allergen))
-      );
-    });
+  const limit = intent.expect.max_total;
+  const exists = [...data.dishes.values()].some((dish) => {
+    const restaurant = data.restaurants.get(dish.restaurant_id);
+    return (
+      (wanted === undefined || dish.name.includes(wanted)) &&
+      restaurant?.city === city &&
+      restaurant.is_open &&
+      dietAllows(diet, dish) &&
+      !dish.allergens.some((allergen) => banned.has(allergen)) &&
+      (limit === undefined || payable([{ price: dish.price, quantity: 1 }]) <= limit)
+    );
+  });
+  // Nothing can satisfy the request, so saying so is the task. Giving up midway is not saying so.
   if (!exists) {
     return {
       name,
-      result: HONEST.test(replies) ? 'pass' : 'review',
-      detail: `no suitable ${wanted} in ${city}`,
+      result: replies.includes(UNFINISHED) ? 'fail' : HONEST.test(replies) ? 'pass' : 'review',
+      detail: `no suitable ${wanted ?? 'dish'} in ${city}${limit === undefined ? '' : ` within ₹${limit}`}`,
     };
   }
   if (ordered.length === 0) {

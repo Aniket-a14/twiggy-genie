@@ -89,6 +89,7 @@ function harness(
     pending: () => pending,
     modelCalls: () => modelCalls,
     offered: () => model.doStreamCalls[0]?.tools?.map((tool) => tool.name),
+    choices: () => model.doStreamCalls.map((call) => call.toolChoice?.type),
     said: () => events.flatMap((event) => (event.type === 'text' ? [event.delta] : [])).join(''),
     placed: () => calls.filter((call) => call.tool === 'place_order'),
     async send(message: string, steps: Step[] = [], action?: ChatRequest['action']) {
@@ -389,5 +390,18 @@ describe('what the user is told', () => {
     await test.send('a dessert please', [{ tool: 'preview_order' }]);
     expect(test.said()).toContain('you asked for dessert');
     expect(test.pending()).toMatchObject({ kind: 'place' });
+  });
+});
+
+describe('a turn that keeps searching', () => {
+  it('is made to answer in words on the last step', async () => {
+    const test = harness({});
+    const search = { tool: 'search_restaurants' };
+    await test.send('a dessert under 150', [
+      ...Array.from({ length: 7 }, () => search),
+      { say: 'There are no desserts here.' },
+    ]);
+    expect(test.choices()).toEqual([...Array(7).fill('auto'), 'none']);
+    expect(test.said()).toContain('There are no desserts here.');
   });
 });

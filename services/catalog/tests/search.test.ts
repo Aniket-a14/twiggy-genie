@@ -55,13 +55,12 @@ describe('an empty search says which filters emptied it', () => {
   it('names a limit the caller may not know it passed', async () => {
     const result = await find({ max_total: 150 });
     expect(result.restaurants).toEqual([]);
-    expect(result.notice).toContain('total with fee and tax up to ₹150');
-    expect(result.notice).toContain('Other dishes may fit without them');
+    expect(result.notice).toContain('₹150 or less with fee and tax');
   });
 
   it('shows that words are matched against names, not read as a diet', async () => {
-    const result = await find({ query: 'jain' });
-    expect(result.notice).toContain('name containing "jain"');
+    const result = await find({ query: 'idli', min_spice: 4 });
+    expect(result.notice).toContain('name containing "idli"');
   });
 
   it('says so when everything is closed and no filter was given', async () => {
@@ -102,5 +101,28 @@ describe('search words', () => {
     expect(await found('dessert')).toBe(0);
     expect(await found('jain')).toBe(0);
     expect(await found('spicy')).toBe(0);
+  });
+});
+
+describe('a search that cannot succeed says so', () => {
+  it('for a kind of food the city does not sell', async () => {
+    const result = await find({ query: 'dessert', max_total: 500 });
+    expect(result.notice).toContain('No restaurant in Pune sells "dessert"');
+    expect(result.notice).toContain('at any price');
+  });
+
+  it('for a cuisine the city does not have', async () => {
+    const result = await find({ cuisine: 'Desserts' });
+    expect(result.notice).toContain('its cuisines are South Indian');
+  });
+
+  it('for a limit under the cheapest dish, which it names', async () => {
+    const result = await find({ max_total: 150 });
+    expect(result.notice).toContain('the cheapest comes to ₹240');
+  });
+
+  it('not for a filter that other searches can get around', async () => {
+    const result = await find({ min_spice: 4 });
+    expect(result.notice).toContain('Other dishes may fit without them');
   });
 });
