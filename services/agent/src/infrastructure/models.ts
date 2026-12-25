@@ -27,11 +27,16 @@ export type Model = Extract<
   { specificationVersion: 'v4' }
 >;
 
-/** Cloudflare refuses the `content: null` an assistant message with only tool calls normally has. */
-function withStringContent(body: Record<string, unknown>): Record<string, unknown> {
+/** Room for the model to reason and then answer. Cloudflare stops at 256 tokens unless told. */
+const CLOUDFLARE_MAX_TOKENS = 2048;
+
+/** Cloudflare also refuses the `content: null` an assistant message with only tool calls has. */
+function forCloudflare(body: Record<string, unknown>): Record<string, unknown> {
   const messages = body.messages as { content?: unknown }[];
   return {
     ...body,
+    // The provider sends the key with no value when the caller sets no limit.
+    max_tokens: body.max_tokens ?? CLOUDFLARE_MAX_TOKENS,
     messages: messages.map((message) =>
       message.content === null ? { ...message, content: '' } : message,
     ),
@@ -56,7 +61,7 @@ function build(config: ModelConfig, provider?: Provider, modelId?: string): Mode
       baseURL: `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`,
       apiKey,
       includeUsage: true,
-      transformRequestBody: withStringContent,
+      transformRequestBody: forCloudflare,
     })(modelId);
   }
   const apiKey = config.OPENROUTER_API_KEY;

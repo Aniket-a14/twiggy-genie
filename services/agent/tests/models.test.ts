@@ -104,7 +104,7 @@ describe('the configured chain', () => {
   });
 
   it('sends Cloudflare an empty string, not null, for a message that only calls a tool', async () => {
-    let sent: { messages: { role: string; content: unknown }[] } | undefined;
+    let sent: { max_tokens?: number; messages: { role: string; content: unknown }[] } | undefined;
     vi.stubGlobal('fetch', async (_input: unknown, init: RequestInit) => {
       sent = JSON.parse(String(init.body));
       return new Response(events, { headers: { 'content-type': 'text/event-stream' } });
@@ -127,6 +127,7 @@ describe('the configured chain', () => {
       ],
     });
     expect(sent?.messages[0]?.content).toBe('');
+    expect(sent).toMatchObject({ max_tokens: 2048 });
   });
 
   it('leaves out a model whose credentials are missing', () => {
