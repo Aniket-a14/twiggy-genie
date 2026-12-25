@@ -2,7 +2,7 @@
 
 import type { GroupLinkResponse } from '@twiggy/contracts';
 import { Copy, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { api, message } from '@/lib/api';
 
@@ -13,10 +13,14 @@ export function ShareOrder({ onRefresh }: { onRefresh: () => void }) {
   const [link, setLink] = useState<GroupLinkResponse['link']>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  /** Set once the host has tapped, so that the first look cannot undo what they did. */
+  const acted = useRef(false);
 
   useEffect(() => {
     api<GroupLinkResponse>('/api/twiggy/cart/group')
-      .then((found) => setLink(found.link))
+      .then((found) => {
+        if (!acted.current) setLink(found.link);
+      })
       .catch(() => undefined);
   }, []);
 
@@ -28,6 +32,7 @@ export function ShareOrder({ onRefresh }: { onRefresh: () => void }) {
   }, [link, onRefresh]);
 
   async function change(method: 'POST' | 'DELETE') {
+    acted.current = true;
     setError('');
     setCopied(false);
     try {

@@ -7,6 +7,41 @@ async function signUp(page: Page, name: string) {
   await page.getByRole('button', { name: 'Create account' }).click();
 }
 
+test('the link stays when the first look for one answers late', async ({ page }) => {
+  await page.goto('/signup');
+  await signUp(page, 'Quick');
+  await expect(page.getByRole('heading', { name: 'Bolo, kya khaoge?' })).toBeVisible();
+  const added = await page.request.post('/api/twiggy/cart/items', {
+    data: { dish_id: 'D0001' },
+    headers: { origin: new URL(page.url()).origin },
+  });
+  expect(added.ok()).toBe(true);
+
+  // Hold back the panel's "is there a link already?" until after the tap.
+  await page.route('**/api/twiggy/cart/group', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const answer = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({ response: answer });
+  });
+  await page.goto('/explore');
+  const share = page.getByRole('button', { name: 'Order with friends' });
+  if (!(await share.isVisible())) {
+    await page
+      .getByRole('button', { name: /bill|cart/i })
+      .first()
+      .click();
+  }
+  const lateAnswer = page.waitForResponse(
+    (response) => response.url().endsWith('/cart/group') && response.request().method() === 'GET',
+  );
+  await share.click();
+  await expect(page.getByLabel('Shared order link')).toBeVisible();
+  await lateAnswer;
+  await page.waitForTimeout(300);
+  await expect(page.getByLabel('Shared order link')).toBeVisible();
+});
+
 test('a friend adds to a shared order from the link and the host sees it', async ({
   page,
   browser,
