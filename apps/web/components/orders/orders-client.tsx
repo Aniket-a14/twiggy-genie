@@ -110,6 +110,12 @@ function OrderTicket({
             <p className="font-mono text-xs text-muted">
               {!onSpike ? `ETA ~${order.eta_minutes} min · Cash on delivery` : 'Cash on delivery'}
             </p>
+            {!cancelled && order.status !== 'DELIVERED' && (
+              <p className="font-mono text-[11px] text-muted">
+                Demo speed: the kitchen and rider are simulated, so stages move much faster than the
+                ETA.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 sm:flex-col sm:items-end sm:gap-1.5">

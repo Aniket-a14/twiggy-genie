@@ -1,4 +1,8 @@
 # Open questions
 
-- Should data/raw (the official dataset) be included in the public repository?
-- Approval to create the public GitHub repository.
+None open.
+
+## Resolved
+
+- The official dataset in `data/raw` is included in the public repository.
+- The public repository was approved and created.
