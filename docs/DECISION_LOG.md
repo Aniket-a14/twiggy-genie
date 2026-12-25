@@ -204,6 +204,14 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Selected: gemini-3.5-flash-lite (6 of 6, no safety violations), with gpt-oss-120b as the fallback on the live server. Evaluation runs use the primary only.
 - Risks: the free tier allows 15 requests a minute, so a few simultaneous users will push traffic to the fallback.
 
+## ENG-004 A third model on Cloudflare Workers AI
+
+- Status: Approved (2026-12-25).
+- Context: both free tiers in use have low limits, so a busy spell could leave Genie with no model.
+- Selected: Cloudflare Workers AI `@cf/openai/gpt-oss-120b` as a third model, tried after Gemini and Groq. It is called through the OpenAI-compatible API, which refuses `content: null` on a message that only calls a tool, so that is sent as an empty string. Evaluation runs still use the primary only.
+- Reason: a separate free allowance (10,000 Neurons a day) for the model already used as the fallback.
+- Trade-offs: one more dependency and two more secrets. When the first two both fail, a turn can wait up to 40 seconds before the third is asked.
+
 ## SAFE-005 Allergies and budgets said in chat
 
 - Status: Implemented (2026-12-25), after an external review.

@@ -34,7 +34,7 @@ export async function buildAgent(config: AgentConfig) {
     healthDetails: () => ({ model: model ? 'configured' : 'not configured' }),
   });
   model = configuredModel(config, (error) =>
-    app.log.warn({ reason: String(error) }, 'primary model failed, using the fallback'),
+    app.log.warn({ reason: String(error) }, 'a model failed, trying the next one'),
   );
 
   registerRoutes(app, {
