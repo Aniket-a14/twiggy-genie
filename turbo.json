@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "../../tsconfig.base.json"],
+      "dependsOn": ["^typecheck"]
+    },
+    "test": { "dependsOn": ["^typecheck"] },
+    "build": { "outputs": [".next/**", "!.next/cache/**"] }
+  }
+}

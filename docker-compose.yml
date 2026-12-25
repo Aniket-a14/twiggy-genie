@@ -1,0 +1,115 @@
+name: twiggy
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  mem_limit: 320m
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-healthcheck: &healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 20
+
+x-common-env: &common-env
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?run pnpm env:init}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      POSTGRES_USER: twiggy
+      POSTGRES_DB: twiggy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run pnpm env:init}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD}
+      CART_DB_PASSWORD: ${CART_DB_PASSWORD}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/compose/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U twiggy -d twiggy"]
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    mem_limit: 128m
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--appendonly",
+        "no",
+        "--maxmemory",
+        "96mb",
+        "--maxmemory-policy",
+        "volatile-ttl",
+      ]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "redis-cli", "ping"]
+
+  identity:
+    <<: *service
+    build: &build
+      context: .
+      dockerfile: infra/docker/service.Dockerfile
+      args: { SERVICE: identity }
+    environment:
+      <<: *common-env
+      PORT: 3001
+      DATABASE_URL: postgres://identity:${IDENTITY_DB_PASSWORD}@postgres:5432/twiggy
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
+      ORDER_SERVICE_SECRET: ${ORDER_SERVICE_SECRET}
+      DELIVERY_SERVICE_SECRET: ${DELIVERY_SERVICE_SECRET}
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3001/health"]
+
+  catalog:
+    <<: *service
+    image: twiggy-catalog
+    build:
+      <<: *build
+      args: { SERVICE: catalog }
+    environment:
+      <<: *common-env
+      PORT: 3002
+      DATABASE_URL: postgres://catalog:${CATALOG_DB_PASSWORD}@postgres:5432/twiggy
+      IDENTITY_URL: http://identity:3001
+      OPENING_HOURS_CLOCK: ${OPENING_HOURS_CLOCK:-}
+    depends_on:
+      catalog-import: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3002/health"]
+
+  # Loads the official dataset. Safe to run again: unchanged rows are not rewritten.
+  catalog-import:
+    image: twiggy-catalog
+    build:
+      <<: *build
+      args: { SERVICE: catalog }
+    command: ["node", "src/import/cli.ts"]
+    environment:
+      DATABASE_URL: postgres://catalog:${CATALOG_DB_PASSWORD}@postgres:5432/twiggy
+      DATASET_DIR: /dataset
+      REPORT_DIR: /tmp/reports
+    volumes:
+      - ./data/raw:/dataset:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  postgres-data:

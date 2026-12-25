@@ -1,0 +1,19 @@
+{
+  "name": "@twiggy/catalog",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "import": "node src/import/cli.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@twiggy/contracts": "workspace:*",
+    "@twiggy/service-kit": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "fastify": "catalog:",
+    "zod": "catalog:"
+  }
+}
