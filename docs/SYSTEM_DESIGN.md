@@ -16,7 +16,7 @@ Status: **Approved 2026-12-25.** Items marked (new) were introduced here and app
 | agent    | conversations                         | Genie; reaches commerce only through MCP               |
 | web      | nothing                               | Next.js on Vercel                                      |
 
-Postgres: one instance, one schema and role per owner. Redis (new): rate limits and order events. Postgres stays the source of truth; delivery also polls the order API so a lost event is harmless.
+Postgres: one instance, one schema and role per owner. Redis (new): rate limits and order events. Postgres stays the source of truth; delivery finds due orders by polling the order API, so a lost event only delays a screen update.
 
 ## 2. Identity and trust
 
@@ -26,10 +26,10 @@ Postgres: one instance, one schema and role per owner. Redis (new): rate limits 
 
 ## 3. Safety rules
 
-- catalog is the single owner of diet, allergen and availability rules (`POST /internal/eligibility`). cart and order call it and fail closed if it is unreachable.
+- catalog is the single owner of diet, allergen and availability rules (`POST /v1/internal/quote`). cart and order call it and fail closed if it is unreachable.
 - Restaurant descriptions are stored but never returned by any API or tool, so they never reach a model (new).
 - Money is integer paise. Total = food + 30 rupee delivery fee (new) + 5% tax on food.
-- Budget: the stricter of profile budget and a request limit (`maxTotal` on the cart). Exceeding it needs an explicit `allowOverBudget` (new). Above 2,000 also needs `approveHighValue` at place_order.
+- Budget: the stricter of profile budget and a request limit (`max_total` on the cart). Exceeding it needs an explicit `allow_over_budget` (new). Above 2,000 also needs `approve_high_value` at place_order.
 - An external client can set those approval fields itself. Genie only sets them after the user agrees.
 
 ## 4. Order placement across cart and order
@@ -63,7 +63,7 @@ ETA minutes = max prep_minutes in cart + ceil(haversine km / 20 * 60).
 
 ## 7. Agent
 
-AI SDK with the MCP tools; Gemini first, Groq or OpenRouter on failure. Step limit per turn. place_order is withheld from the model until the user confirms the shown preview by button or an explicit yes in a new turn.
+AI SDK with the MCP tools; Gemini first, then Groq, then Cloudflare Workers AI on failure. Step limit per turn. place_order is never offered to the model; code calls it when the user confirms the shown preview by button or an explicit yes in a new turn.
 
 ## 8. Layout
 

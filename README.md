@@ -1,0 +1,203 @@
+# Twiggy Genie
+
+Order food from any AI assistant over MCP, or from Twiggy's own assistant, Genie.
+
+A commerce backend of small services, a remote MCP server with eight tools, and a web app where
+Genie searches, fills the cart and asks before it orders. Diet, allergens, budget, opening hours and
+order confirmation are enforced in code, not left to a model.
+
+| | |
+| --- | --- |
+| Web app | https://twiggy-genie-orpin-nu.vercel.app |
+| API and MCP | https://3-105-143-132.sslip.io |
+| Evaluation token | `POST /api/eval/token` |
+| MCP endpoint | `/mcp` (bearer token) |
+
+The deployed server fixes the clock used for **opening hours** at 19:30 India time, so restaurants
+are open whenever it is tested. Order timing and token expiry use real time.
+
+## Features
+
+- Register, sign in, save diet, allergens, city, budget and delivery addresses.
+- Search restaurants and dishes by cuisine, words, spice, price, final amount, delivery time and rating.
+- A one-restaurant cart with fee, tax and delivery estimate.
+- Order preview with a single-use confirmation id, placement, tracking and cancellation.
+- Simulated order progress: `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`.
+- Genie: English and Hinglish chat with streamed replies, visible tool calls and a live cart.
+- The same eight actions for any MCP client.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[MCP client] --> C[Caddy]
+  W[Web app on Vercel] --> C
+  C --> G[gateway]
+  G --> I[identity]
+  G --> CAT[catalog]
+  G --> CART[cart]
+  G --> O[order]
+  G --> M[mcp]
+  G --> AG[agent]
+  AG --> M
+  M --> CAT & CART & O
+  CART --> CAT
+  O --> CART
+  D[delivery] --> O
+  I & CAT & CART & O & AG --> P[(PostgreSQL)]
+  G & O --> R[(Redis)]
+```
+
+More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+**Stack:** TypeScript 7 on Node 26, Fastify 5, Zod 4, Drizzle, PostgreSQL 17, Redis 8,
+MCP TypeScript SDK 2, Vercel AI SDK 7, Next.js 16, Docker Compose, Caddy, pnpm and Turborepo.
+
+## Run it locally
+
+You need Node 26, pnpm 12, and Docker.
+
+```sh
+pnpm install
+pnpm env:init        # creates .env with fresh secrets; add your model key to it
+pnpm stack:up        # builds, migrates, imports the dataset, starts every service
+```
+
+The API is then on `http://127.0.0.1:8080`. To run the web app:
+
+```sh
+pnpm --filter @twiggy/web dev
+```
+
+### Environment variables
+
+`pnpm env:init` copies [.env.example](.env.example) and generates the secrets.
+
+| Variable | Meaning |
+| --- | --- |
+| `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` | key pair for internal tokens (generated) |
+| `POSTGRES_PASSWORD`, `*_DB_PASSWORD` | database roles (generated) |
+| `ORDER_SERVICE_SECRET`, `DELIVERY_SERVICE_SECRET` | service credentials (generated) |
+| `LLM_PROVIDER`, `LLM_MODEL` | first model: `google`, `groq`, `openrouter` or `cloudflare` |
+| `LLM_FALLBACK_*`, `LLM_BACKUP_*` | second and third model, optional |
+| `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | provider keys |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | for `cloudflare` |
+| `OPENING_HOURS_CLOCK` | fixed `HH:MM` for opening hours; empty means real time |
+| `ORDER_STAGE_SECONDS` | seconds in each simulated stage (default 30) |
+| `EVAL_TOKENS_PER_MINUTE` | rate limit of the token endpoint (default 60) |
+| `GATEWAY_PORT` | local port (default 8080) |
+
+Without a model key everything works except free-text chat.
+
+### Database and dataset
+
+PostgreSQL gets one schema and login role per service. Each service applies its own SQL migrations
+when it starts. The official dataset in `data/raw` (120 restaurants, 3,000 dishes) is checked
+against `SHA256SUMS` and imported by the `catalog-import` job during `pnpm stack:up`. Running it
+again changes nothing:
+
+```sh
+pnpm seed
+```
+
+## Get an evaluation token
+
+```sh
+BASE_URL=https://3-105-143-132.sslip.io
+
+curl -X POST "$BASE_URL/api/eval/token" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "diet": "veg",
+    "allergens": ["peanuts"],
+    "city": "Bangalore",
+    "budget": 500
+  }'
+```
+
+The answer is `{"token": "twg_..."}`. It creates a fresh user with that profile and is valid for
+seven days. `diet` is `veg`, `jain`, `eggetarian` or `nonveg`. `allergens` and `budget` are optional.
+
+Send the token to the MCP server as `Authorization: Bearer <token>`.
+
+## Connect an MCP client
+
+**MCP Inspector** (tested against the live server):
+
+```sh
+npx @modelcontextprotocol/inspector --cli "$BASE_URL/mcp" --transport http \
+  --header "Authorization: Bearer $TOKEN" --method tools/list
+```
+
+**Cursor** (`~/.cursor/mcp.json`; not yet tried):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "https://3-105-143-132.sslip.io/mcp",
+      "headers": { "Authorization": "Bearer twg_..." }
+    }
+  }
+}
+```
+
+**Claude Desktop** (through the `mcp-remote` bridge; not yet tried):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote", "https://3-105-143-132.sslip.io/mcp",
+        "--header", "Authorization:${AUTH}"
+      ],
+      "env": { "AUTH": "Bearer twg_..." }
+    }
+  }
+}
+```
+
+The server offers bearer tokens only, not OAuth. Tools are described in
+[docs/MCP_TOOLS.md](docs/MCP_TOOLS.md), HTTP endpoints in [docs/API_REFERENCE.md](docs/API_REFERENCE.md).
+
+## Evaluation
+
+```sh
+pnpm eval -- --run my-run --pause-ms 14000
+```
+
+It creates one user per sample request in `data/raw/intents.json`, talks to Genie, and judges the
+resulting carts, orders and tool calls against the dataset files. Options: `--url`, `--only 1,4`,
+`--usd-per-million-input` and `--usd-per-million-output`. A stopped run resumes under the same name.
+
+<!-- EVAL-RESULTS -->
+
+## Tests
+
+```sh
+pnpm lint && pnpm typecheck && pnpm test
+pnpm test:integration   # needs the stack with ORDER_STAGE_SECONDS=2 EVAL_TOKENS_PER_MINUTE=1000
+pnpm test:e2e           # browser journey, desktop and mobile
+```
+
+See [docs/TESTING.md](docs/TESTING.md).
+
+## Deployment
+
+One AWS EC2 server runs the Compose stack behind Caddy; the web app is on Vercel.
+Steps, rollback and backups are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Known limitations
+
+The main ones: an external MCP client can preview and place an order without asking a person;
+allergen tags come from the dataset and are not kitchen-verified; delivery time uses straight-line
+distance. The full list is in [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
+
+## Documents
+
+[Architecture](docs/ARCHITECTURE.md) · [System design](docs/SYSTEM_DESIGN.md) ·
+[API](docs/API_REFERENCE.md) · [MCP tools](docs/MCP_TOOLS.md) · [Data model](docs/DATA_MODEL.md) ·
+[Security](docs/SECURITY.md) · [Threat model](docs/THREAT_MODEL.md) · [Testing](docs/TESTING.md) ·
+[Deployment](docs/DEPLOYMENT.md) · [Decisions](docs/DECISION_LOG.md) · [ADRs](docs/adr)
