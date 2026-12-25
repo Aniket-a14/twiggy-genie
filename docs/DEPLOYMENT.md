@@ -5,10 +5,10 @@
 | Item           | Value                                                            |
 | -------------- | ---------------------------------------------------------------- |
 | Region         | ap-southeast-2 (Sydney)                                          |
-| Instance       | `<instance-id>`, m7i-flex.large, 30 GB encrypted disk      |
-| Fixed IP       | 3.105.143.132 (`<allocation-id>`)                     |
+| Instance       | m7i-flex.large, 30 GB encrypted disk                             |
+| Fixed IP       | 3.105.143.132                                                    |
 | Public address | https://3-105-143-132.sslip.io                                   |
-| Security group | `<security-group-id>` (80 and 443 open, 22 from the owner only) |
+| Security group | 80 and 443 open, 22 from the owner only                          |
 | Created        | 2026-12-25                                                       |
 | Web app        | https://twiggy-genie-orpin-nu.vercel.app (Vercel, region `syd1`) |
 
