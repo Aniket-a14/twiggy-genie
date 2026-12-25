@@ -1,0 +1,17 @@
+{
+  "name": "@twiggy/evaluation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "eval": "node src/run.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@twiggy/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}

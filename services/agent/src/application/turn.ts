@@ -1,0 +1,279 @@
+/** One user message, from the model and its tools to the reply. Every gate lives here, in code. */
+import type { Cart, ChatRequest, ChatUsage, Order, Preview, ToolName } from '@twiggy/contracts';
+import {
+  dynamicTool,
+  isStepCount,
+  jsonSchema,
+  type LanguageModel,
+  type ModelMessage,
+  streamText,
+  type ToolSet,
+} from 'ai';
+import { readReply } from '../domain/consent.ts';
+import { forModel, relevantHistory } from '../domain/history.ts';
+import {
+  CODE_ONLY_TOOLS,
+  modelSchema,
+  type Pending,
+  withoutConsentFlags,
+} from '../domain/pending.ts';
+import * as say from '../domain/replies.ts';
+import type { Emit, ToolBox, ToolOutcome, TurnStore } from './ports.ts';
+
+const MAX_STEPS = 8;
+const SEARCH_RESULTS = 5;
+const MODEL_TIMEOUT_MS = 60_000;
+const MODEL_FAILED = 'I could not reach the language model just now. Please try again in a moment.';
+
+export interface TurnContext {
+  conversationId: string;
+  systemPrompt: string;
+  /** Undefined when no provider is configured. Confirmations still work without one. */
+  model: LanguageModel | undefined;
+  toolbox: ToolBox;
+  store: TurnStore;
+  emit: Emit;
+  log: (error: unknown, message: string) => void;
+}
+
+export async function runTurn(
+  context: TurnContext,
+  { message, action }: Pick<ChatRequest, 'message' | 'action'>,
+): Promise<ChatUsage> {
+  const { conversationId, store } = context;
+  const usage: ChatUsage = { model: null, model_calls: 0, input_tokens: 0, output_tokens: 0 };
+  const pending = await store.takePending(conversationId);
+  const history = await store.history(conversationId);
+  const userMessage: ModelMessage = { role: 'user', content: message };
+  await store.append(conversationId, [userMessage]);
+
+  const reply = action === 'confirm' ? 'yes' : action === 'decline' ? 'no' : readReply(message);
+  const turn = createTurn(context);
+
+  if (pending && reply !== 'other') {
+    await turn.answer(pending, reply);
+  } else if (action) {
+    await turn.finish(say.NOTHING_PENDING);
+  } else {
+    await turn.converse([...relevantHistory(history), userMessage], usage);
+  }
+  return usage;
+}
+
+function createTurn(context: TurnContext) {
+  const { conversationId, store, emit, toolbox } = context;
+  const dishNames = new Map<string, string>();
+  let calls = 0;
+  let spoken = false;
+
+  /** Runs one tool, showing it in the trace and keeping a record of it. */
+  async function run(tool: ToolName, args: Record<string, unknown>): Promise<ToolOutcome> {
+    const id = `call-${++calls}`;
+    const started = Date.now();
+    emit({ type: 'tool', id, tool, status: 'running', summary: '' });
+    const outcome = await toolbox.call(tool, args);
+    await store.recordToolCall(conversationId, {
+      tool,
+      outcome: outcome.ok ? 'ok' : outcome.code,
+      milliseconds: Date.now() - started,
+    });
+    if (!outcome.ok) {
+      emit({ type: 'tool', id, tool, status: 'error', summary: outcome.message });
+      return outcome;
+    }
+    rememberNames(outcome.data);
+    emit({ type: 'tool', id, tool, status: 'done', summary: say.toolSummary(tool, outcome.data) });
+    emit({ type: 'result', tool, data: withoutSecrets(outcome.data) });
+    return outcome;
+  }
+
+  function rememberNames(data: unknown): void {
+    JSON.stringify(data, (_key, value) => {
+      const id = value?.dish_id ?? value?.id;
+      if (typeof id === 'string' && id.startsWith('D') && value.name) dishNames.set(id, value.name);
+      return value;
+    });
+  }
+
+  function text(delta: string): void {
+    spoken = true;
+    emit({ type: 'text', delta });
+  }
+
+  /** Ends the turn with words written by code, and opens a question if one was asked. */
+  async function finish(words: string, ask?: Pending, before: ModelMessage[] = []) {
+    text(spoken ? `\n\n${words}` : words);
+    await store.append(conversationId, [...before, { role: 'assistant', content: words }]);
+    if (ask) {
+      await store.putPending(conversationId, ask);
+      emit({ type: 'pending', kind: ask.kind });
+    }
+  }
+
+  async function place(confirmationId: string, highValueApproved: boolean, total: number) {
+    const outcome = await run('place_order', {
+      confirmation_id: confirmationId,
+      approve_high_value: highValueApproved,
+    });
+    if (outcome.ok) return finish(say.orderPlaced(outcome.data as Order));
+    if (outcome.code === 'HIGH_VALUE_APPROVAL_REQUIRED') {
+      return finish(say.askHighValue(total), { kind: 'high_value', confirmationId, total });
+    }
+    if (outcome.code === 'UPSTREAM_UNAVAILABLE') {
+      return finish(
+        `${outcome.message}. Reply **yes** to try again.`,
+        highValueApproved
+          ? { kind: 'high_value', confirmationId, total }
+          : { kind: 'place', confirmationId, total, highValue: false },
+      );
+    }
+    return finish(`I have not placed the order. ${outcome.message}. Shall I check out again?`);
+  }
+
+  async function add(args: Record<string, unknown>) {
+    const outcome = await run('add_to_cart', args);
+    if (outcome.ok) return finish(say.cartUpdated(outcome.data as Cart));
+    if (outcome.code === 'BUDGET_EXCEEDED') {
+      const question = say.askOverBudget(dishName(args), outcome.details);
+      return finish(question, { kind: 'over_budget', args });
+    }
+    return finish(`I could not add it. ${outcome.message}`);
+  }
+
+  const dishName = (args: Record<string, unknown>): string =>
+    dishNames.get(String(args.dish_id)) ?? 'that dish';
+
+  return {
+    finish,
+
+    /** The user said yes or no to a question code asked. No model is involved. */
+    async answer(pending: Pending, reply: 'yes' | 'no') {
+      if (reply === 'no') return finish(say.declined[pending.kind]);
+      switch (pending.kind) {
+        case 'place':
+          if (pending.highValue) {
+            const { confirmationId, total } = pending;
+            return finish(say.askHighValue(total), {
+              kind: 'high_value',
+              confirmationId,
+              total,
+            });
+          }
+          return place(pending.confirmationId, false, pending.total);
+        case 'high_value':
+          return place(pending.confirmationId, true, pending.total);
+        case 'over_budget':
+          return add({ ...pending.args, allow_over_budget: true });
+        case 'replace_cart':
+          return add({ ...pending.args, replace_cart: true });
+      }
+    },
+
+    async converse(messages: ModelMessage[], usage: ChatUsage) {
+      if (!context.model) {
+        return finish('Genie has no language model configured yet.');
+      }
+      // Set when code needs the user's answer; the model is not called again after that.
+      const gate: { question?: string; ask?: Pending } = {};
+
+      async function fromModel(tool: ToolName, raw: Record<string, unknown>) {
+        if (gate.question) {
+          return { error: 'WAIT_FOR_USER', message: 'The user has to answer a question first' };
+        }
+        const args = withoutConsentFlags(tool, raw);
+        if (tool === 'search_restaurants') args.limit ??= SEARCH_RESULTS;
+        const outcome = await run(tool, args);
+
+        if (!outcome.ok) {
+          if (tool === 'add_to_cart' && outcome.code === 'BUDGET_EXCEEDED') {
+            gate.question = say.askOverBudget(dishName(args), outcome.details);
+            gate.ask = { kind: 'over_budget', args };
+          } else if (tool === 'add_to_cart' && outcome.code === 'DIFFERENT_RESTAURANT') {
+            const cart = await run('view_cart', {});
+            const current = cart.ok ? (cart.data as Cart).restaurant?.name : undefined;
+            gate.question = say.askReplaceCart(dishName(args), current);
+            gate.ask = { kind: 'replace_cart', args };
+          }
+          return { error: outcome.code, message: outcome.message };
+        }
+        if (tool === 'preview_order') {
+          const preview = outcome.data as Preview;
+          gate.question = say.previewSummary(preview);
+          gate.ask = {
+            kind: 'place',
+            confirmationId: preview.confirmation_id,
+            total: preview.total,
+            highValue: preview.requires_high_value_approval,
+          };
+        }
+        return forModel(outcome.data);
+      }
+
+      const tools: ToolSet = {};
+      for (const definition of await toolbox.definitions()) {
+        const { name } = definition;
+        if (CODE_ONLY_TOOLS.includes(name)) continue;
+        tools[name] = dynamicTool({
+          description: definition.description,
+          inputSchema: jsonSchema(modelSchema(name, definition.inputSchema)),
+          execute: (args) => fromModel(name, (args ?? {}) as Record<string, unknown>),
+        });
+      }
+
+      const started = Date.now();
+      try {
+        const result = streamText({
+          model: context.model,
+          instructions: context.systemPrompt,
+          messages,
+          tools,
+          // One at a time: a preview must never run alongside the change it is meant to show.
+          toolCallConcurrency: 1,
+          stopWhen: [isStepCount(MAX_STEPS), () => gate.question !== undefined],
+          abortSignal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+          maxRetries: 1,
+          onError: () => undefined,
+        });
+        let afterTool = false;
+        for await (const part of result.stream) {
+          if (part.type === 'error') throw part.error;
+          if (part.type === 'abort') throw new Error('The model took too long');
+          if (part.type === 'tool-result' || part.type === 'tool-error') afterTool = true;
+          if (part.type === 'text-delta' && part.text) {
+            text(afterTool && spoken ? `\n\n${part.text}` : part.text);
+            afterTool = false;
+          }
+        }
+        for (const step of await result.steps) {
+          usage.model = step.response.modelId;
+          usage.model_calls += 1;
+          usage.input_tokens += step.usage.inputTokens ?? 0;
+          usage.output_tokens += step.usage.outputTokens ?? 0;
+        }
+        await store.recordUsage(conversationId, usage, Date.now() - started);
+
+        const produced = (await result.responseMessages) as ModelMessage[];
+        if (gate.question) return finish(gate.question, gate.ask, produced);
+        if (!spoken) {
+          return finish(
+            'I did not manage to finish that. Could you put it another way?',
+            undefined,
+            produced,
+          );
+        }
+        await store.append(conversationId, produced);
+      } catch (error) {
+        context.log(error, 'model turn failed');
+        emit({ type: 'error', message: MODEL_FAILED });
+        await store.append(conversationId, [{ role: 'assistant', content: MODEL_FAILED }]);
+      }
+    },
+  };
+}
+
+/** Confirmation ids stay on the server: the browser only ever says yes or no. */
+function withoutSecrets(data: unknown): unknown {
+  if (data === null || typeof data !== 'object' || !('confirmation_id' in data)) return data;
+  const { confirmation_id: _hidden, ...rest } = data;
+  return rest;
+}

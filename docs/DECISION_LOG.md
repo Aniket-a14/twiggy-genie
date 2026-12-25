@@ -187,3 +187,11 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Node 26 built-ins for Argon2id and for running TypeScript directly, so there is no build step and no native module.
 - One parameterised Dockerfile for all services instead of one file each.
 - The dataset importer lives inside the catalog service, which owns those tables.
+
+## SAFE-004 How Genie confirms orders
+
+- Status: Implemented (2026-12-25). Stricter than the approved plan, reported to the owner.
+- Context: the plan offered `place_order` to the model when the newest message was a clear yes.
+- Selected: the model is never offered `place_order`. Code calls it, only when a question it asked is still open and the next message is the Confirm button or a whole-message yes. The same applies to `allow_over_budget` and `replace_cart`, which are stripped from model tool calls. Order summaries and these questions are written by code.
+- Reason: no prompt or injected text can place an order or claim consent.
+- Trade-offs: replies such as "ok" or "yes, and add a drink" do not count; the user is asked again.

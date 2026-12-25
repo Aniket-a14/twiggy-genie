@@ -28,6 +28,7 @@ export const ERROR_STATUS = {
   HIGH_VALUE_APPROVAL_REQUIRED: 422,
   ORDER_NOT_CANCELLABLE: 409,
   INVALID_TRANSITION: 409,
+  CONVERSATION_BUSY: 409,
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_STATUS;

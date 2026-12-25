@@ -187,6 +187,32 @@ services:
       <<: *healthcheck
       test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3006/health"]
 
+  agent:
+    <<: *service
+    build:
+      <<: *build
+      args: { SERVICE: agent }
+    environment:
+      <<: *common-env
+      PORT: 3007
+      DATABASE_URL: postgres://agent:${AGENT_DB_PASSWORD}@postgres:5432/twiggy
+      IDENTITY_URL: http://identity:3001
+      MCP_URL: http://mcp:3006
+      OPENING_HOURS_CLOCK: ${OPENING_HOURS_CLOCK:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_FALLBACK_PROVIDER: ${LLM_FALLBACK_PROVIDER:-}
+      LLM_FALLBACK_MODEL: ${LLM_FALLBACK_MODEL:-}
+      GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+      mcp: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3007/health"]
+
   # The only service reachable from outside.
   gateway:
     <<: *service
@@ -208,6 +234,7 @@ services:
       - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
     depends_on:
       mcp: { condition: service_healthy }
+      agent: { condition: service_healthy }
       redis: { condition: service_healthy }
     healthcheck:
       <<: *healthcheck

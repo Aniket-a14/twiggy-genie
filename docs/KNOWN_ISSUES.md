@@ -5,3 +5,6 @@
 - No tag exists for fish, sesame or mustard, so users declaring them cannot order.
 - Travel time uses straight-line distance at 20 km/h.
 - The simulator runs much faster than the ETA shown.
+- Genie accepts a narrow set of yes and no phrases; anything else is treated as a new request.
+- An allergy mentioned only in chat narrows searches if the model applies it, but is not enforced on the cart. Saving it in the profile is what enforces it.
+- Genie handles one message per conversation at a time, tracked in memory, so it assumes a single agent instance.

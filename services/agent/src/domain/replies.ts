@@ -1,0 +1,88 @@
+/** Everything Genie says about money and orders is written here by code, not by the model. */
+import type { Cart, Order, Preview, ToolName } from '@twiggy/contracts';
+
+export const rupee = (amount: number): string => `₹${amount.toLocaleString('en-IN')}`;
+
+const lines = (items: { name: string; quantity: number; line_total: number }[]) =>
+  items.map((item) => `- ${item.quantity} × ${item.name}: ${rupee(item.line_total)}`).join('\n');
+
+const charges = (value: { subtotal: number; delivery_fee: number; tax: number; total: number }) =>
+  `Food ${rupee(value.subtotal)} + delivery ${rupee(value.delivery_fee)} + tax ${rupee(value.tax)} = **${rupee(value.total)}**`;
+
+export function previewSummary(preview: Preview): string {
+  const second = preview.requires_high_value_approval
+    ? '\nThis is above ₹2,000, so I will ask you to confirm a second time.'
+    : '';
+  return [
+    `Here is your order from **${preview.restaurant.name}**:`,
+    '',
+    lines(preview.items),
+    '',
+    charges(preview),
+    `Arrives in about ${preview.eta_minutes} minutes at ${preview.delivery_address}. Cash on delivery.`,
+    '',
+    `Shall I place it? Reply **yes**, or tell me what to change.${second}`,
+  ].join('\n');
+}
+
+export const askHighValue = (total: number): string =>
+  `Just to be sure: this order is **${rupee(total)}**, which is above ₹2,000. Reply **yes** again to place it.`;
+
+export const orderPlaced = (order: Order): string =>
+  `Done, your order is placed. Total ${rupee(order.total)}, arriving in about ${order.eta_minutes} minutes. Order id: ${order.order_id}`;
+
+export function askOverBudget(dish: string, details: Record<string, unknown>): string {
+  const amounts =
+    typeof details.total === 'number' && typeof details.limit === 'number'
+      ? `your total would be **${rupee(details.total)}**, above your limit of ${rupee(details.limit)}`
+      : 'you would be over your budget';
+  return `If I add ${dish}, ${amounts}. Reply **yes** to add it anyway, or tell me what to change.`;
+}
+
+export const askReplaceCart = (dish: string, restaurant: string | undefined): string =>
+  `Your cart has dishes from ${restaurant ?? 'another restaurant'}, and one order can only come from one place. Reply **yes** to empty the cart and add ${dish}, or tell me what to do instead.`;
+
+export function cartUpdated(cart: Cart): string {
+  if (cart.items.length === 0) return 'Your cart is now empty.';
+  return `Added. Your cart:\n\n${lines(cart.items)}\n\n${charges(cart)}\n\nShould I check out, or would you like something else?`;
+}
+
+export const declined = {
+  place: 'Okay, I have not placed the order. Your cart is as it was.',
+  high_value: 'Okay, I have not placed the order. Your cart is as it was.',
+  over_budget: 'Okay, I have not added it.',
+  replace_cart: 'Okay, I have kept your cart as it was.',
+} as const;
+
+export const NOTHING_PENDING =
+  'There is nothing waiting for your confirmation. Tell me what you would like and I will show a fresh summary.';
+
+/** One line for the visible tool trace. */
+export function toolSummary(tool: ToolName, data: unknown): string {
+  const value = data as Record<string, unknown>;
+  switch (tool) {
+    case 'search_restaurants': {
+      const found = value.total_restaurants as number;
+      return `${found} restaurant${found === 1 ? '' : 's'} found`;
+    }
+    case 'get_menu': {
+      const dishes = (value.dishes as unknown[]).length;
+      const hidden = value.hidden_dish_count as number;
+      return `${dishes} suitable dishes${hidden ? `, ${hidden} hidden` : ''}`;
+    }
+    case 'add_to_cart':
+    case 'view_cart': {
+      const cart = data as Cart;
+      const count = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+      return count ? `${count} in cart, ${rupee(cart.total)}` : 'Cart is empty';
+    }
+    case 'preview_order':
+      return `Total ${rupee((data as Preview).total)}, about ${(data as Preview).eta_minutes} min`;
+    case 'place_order':
+      return `Order placed, ${rupee((data as Order).total)}`;
+    case 'track_order':
+      return `Status: ${(data as Order).status.toLowerCase().replaceAll('_', ' ')}`;
+    case 'cancel_order':
+      return 'Order cancelled';
+  }
+}

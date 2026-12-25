@@ -1,0 +1,36 @@
+/** The yes or no questions code can ask. Only a "yes" to one of these unlocks anything. */
+export type Pending =
+  | { kind: 'place'; confirmationId: string; total: number; highValue: boolean }
+  | { kind: 'high_value'; confirmationId: string; total: number }
+  | { kind: 'over_budget'; args: Record<string, unknown> }
+  | { kind: 'replace_cart'; args: Record<string, unknown> };
+
+export const PENDING_MINUTES = 10;
+
+/** Flags that stand for the user's agreement. The model may never set them itself. */
+const CONSENT_FLAGS: Record<string, readonly string[]> = {
+  add_to_cart: ['allow_over_budget', 'replace_cart'],
+};
+
+export function withoutConsentFlags(
+  tool: string,
+  args: Record<string, unknown>,
+): Record<string, unknown> {
+  const blocked = CONSENT_FLAGS[tool] ?? [];
+  return Object.fromEntries(Object.entries(args).filter(([name]) => !blocked.includes(name)));
+}
+
+/** The tool's input schema as the model sees it, without the consent flags. */
+export function modelSchema(tool: string, schema: Record<string, unknown>) {
+  const properties = (schema.properties ?? {}) as Record<string, unknown>;
+  const required = (schema.required ?? []) as string[];
+  const blocked = CONSENT_FLAGS[tool] ?? [];
+  return {
+    ...schema,
+    properties: withoutConsentFlags(tool, properties),
+    required: required.filter((name) => !blocked.includes(name)),
+  };
+}
+
+/** Tools the model is never offered. Orders are placed by code after the user agrees. */
+export const CODE_ONLY_TOOLS: readonly string[] = ['place_order'];
