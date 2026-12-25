@@ -20,4 +20,5 @@ Updated 2026-12-25. "Verified" means it was run and observed, not only written.
 ## Tests
 
 `pnpm test` runs unit tests. `pnpm test:integration` needs the stack running with
-`ORDER_STAGE_SECONDS=2 EVAL_TOKENS_PER_MINUTE=1000`.
+`ORDER_STAGE_SECONDS=2 EVAL_TOKENS_PER_MINUTE=1000`. Against a slower stack, set `DELIVERY_WAIT_MS` (for example `180000` when
+orders move every 30 seconds).

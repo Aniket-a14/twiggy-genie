@@ -10,6 +10,7 @@
 | Public address | https://3-105-143-132.sslip.io                                   |
 | Security group | `<security-group-id>` (80 and 443 open, 22 from the owner only) |
 | Created        | 2026-12-25                                                       |
+| Web app        | https://twiggy-genie-orpin-nu.vercel.app (Vercel, region `syd1`) |
 
 ## Shape
 
@@ -47,10 +48,28 @@ sh /opt/twiggy/releases/<commit>/scripts/deploy/release.sh /opt/twiggy/releases/
 
 Migrations only move forward, so rolling back code does not undo a schema change.
 
+A release recreates the containers, including the database, so the service is unavailable for about
+a minute. Do not deploy while it is being assessed.
+
 ## Web app
 
-Vercel project with root directory `apps/web` and one environment variable, `GATEWAY_URL`, set to
-`https://<host>`. It also serves `/mcp` and `/api/eval/token` by rewriting to that address.
+Vercel project `twiggy-genie` with root directory `apps/web` and these production variables:
+
+- `GATEWAY_URL`: `https://<host>`
+- `ENABLE_EXPERIMENTAL_COREPACK`: `1`, so Vercel uses the pnpm version the repository pins
+
+It also serves `/mcp` and `/api/eval/token`. Route handlers forward them to the server, because
+Vercel rewrites refused the `sslip.io` address (`DNS_HOSTNAME_RESOLVED_PRIVATE`).
+
+The project is not connected to Git. To deploy the committed code, export it into an empty folder
+and deploy from there:
+
+```sh
+git archive HEAD | tar -x -C <empty folder>
+cd <empty folder>
+vercel link --yes --project twiggy-genie --scope <team>
+vercel deploy --prod --yes --scope <team>
+```
 
 ## Backups
 
