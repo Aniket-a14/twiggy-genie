@@ -45,5 +45,35 @@ export async function forward(request: Request, path: string): Promise<Response>
   return new Response(upstream.body, { status: upstream.status, headers });
 }
 
+/** Headers that describe this hop or this site, and must not travel on. */
+const NOT_FORWARDED =
+  /^(host|cookie|connection|content-length|accept-encoding|x-forwarded-|x-real-ip|x-vercel-)/;
+
+/**
+ * Relays a caller that brings its own bearer token, for the two public contracts. The browser
+ * session is deliberately never attached here.
+ */
+export async function passThrough(request: Request, path: string): Promise<Response> {
+  const headers = new Headers([...request.headers].filter(([name]) => !NOT_FORWARDED.test(name)));
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${GATEWAY_URL}${path}`, {
+      method: request.method,
+      headers,
+      body: request.method === 'POST' ? await request.text() : null,
+      cache: 'no-store',
+      signal: request.signal,
+    });
+  } catch {
+    return problem(503, 'UPSTREAM_UNAVAILABLE', 'Twiggy is unavailable, try again shortly');
+  }
+  const answer = new Headers(upstream.headers);
+  // fetch has already decompressed the body, so these no longer describe it.
+  answer.delete('content-encoding');
+  answer.delete('content-length');
+  answer.delete('transfer-encoding');
+  return new Response(upstream.body, { status: upstream.status, headers: answer });
+}
+
 export const safePath = (segments: string[]): string | undefined =>
   segments.every((segment) => /^[\w-]+$/.test(segment)) ? segments.join('/') : undefined;
