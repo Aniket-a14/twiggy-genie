@@ -195,3 +195,11 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Selected: the model is never offered `place_order`. Code calls it, only when a question it asked is still open and the next message is the Confirm button or a whole-message yes. The same applies to `allow_over_budget` and `replace_cart`, which are stripped from model tool calls. Order summaries and these questions are written by code.
 - Reason: no prompt or injected text can place an order or claim consent.
 - Trade-offs: replies such as "ok" or "yes, and add a drink" do not count; the user is asked again.
+
+## ENG-003 Genie models
+
+- Status: Implemented (2026-12-25).
+- Context: free tiers only. Six sample intents were run per candidate, paced for rate limits.
+- Alternatives: gemini-2.5-flash (5 of 6 passed), Groq openai/gpt-oss-120b (only 1 of 6 ran: token-per-minute limit, and it sends null for optional arguments).
+- Selected: gemini-3.5-flash-lite (6 of 6, no safety violations), with gpt-oss-120b as the fallback on the live server. Evaluation runs use the primary only.
+- Risks: the free tier allows 15 requests a minute, so a few simultaneous users will push traffic to the fallback.

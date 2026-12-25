@@ -7,6 +7,12 @@ const veg = { diet: 'veg', allergens: ['peanuts'], city: 'Bangalore', budget: 50
 const rich = { diet: 'nonveg', city: 'Bengaluru' };
 
 describe('the required contracts', () => {
+  it('says what it is at the root address', async () => {
+    const { status, body } = await api('/');
+    expect(status).toBe(200);
+    expect(body.endpoints).toHaveProperty('mcp');
+  });
+
   it('issues a token for exactly the documented request', async () => {
     const { status, body } = await api('/api/eval/token', { body: veg });
     expect(status).toBe(200);

@@ -81,6 +81,17 @@ export async function buildGateway(config: GatewayConfig) {
     return `Bearer ${jwt}`;
   }
 
+  // Someone opening the address in a browser should learn what it is, not see an error.
+  app.get('/', { config: open }, async () => ({
+    service: 'Twiggy API',
+    note: 'This address is the API for Twiggy food ordering. It has no web pages.',
+    endpoints: {
+      health: 'GET /health',
+      evaluation_token: 'POST /api/eval/token with { diet, allergens, city, budget }',
+      mcp: 'POST /mcp with Authorization: Bearer <token>',
+    },
+  }));
+
   app.post(
     '/api/eval/token',
     { config: open, onRequest: rateLimit(redis, 'eval', config.EVAL_TOKENS_PER_MINUTE) },
