@@ -2,17 +2,17 @@
 
 ## Services
 
-| Service | Responsibility | Stores | Called by |
-| --- | --- | --- | --- |
-| gateway | the only public entry: routing, rate limits, token exchange | Redis counters | clients |
-| identity | users, profiles, addresses, tokens, internal token signing | `identity` schema | gateway, mcp, agent, services |
-| catalog | restaurants, dishes, search, and the only copy of the eligibility, price and ETA rules | `catalog` schema | gateway, mcp, cart |
-| cart | one versioned cart per user | `cart` schema | gateway, mcp, order |
-| order | previews, confirmations, orders, status history | `orders` schema, Redis events | gateway, mcp, delivery |
-| delivery | moves orders through their stages | none | nobody |
-| mcp | the eight tools; no business rules | none | gateway |
-| agent | Genie: conversations, the model, the consent gates | `agent` schema | gateway |
-| web | Next.js app | none | browsers |
+| Service  | Responsibility                                                                         | Stores                        | Called by                     |
+| -------- | -------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------- |
+| gateway  | the only public entry: routing, rate limits, token exchange                            | Redis counters                | clients                       |
+| identity | users, profiles, addresses, tokens, internal token signing                             | `identity` schema             | gateway, mcp, agent, services |
+| catalog  | restaurants, dishes, search, and the only copy of the eligibility, price and ETA rules | `catalog` schema              | gateway, mcp, cart            |
+| cart     | one versioned cart per user                                                            | `cart` schema                 | gateway, mcp, order           |
+| order    | previews, confirmations, orders, status history                                        | `orders` schema, Redis events | gateway, mcp, delivery        |
+| delivery | moves orders through their stages                                                      | none                          | nobody                        |
+| mcp      | the eight tools; no business rules                                                     | none                          | gateway                       |
+| agent    | Genie: conversations, the model, the consent gates                                     | `agent` schema                | gateway                       |
+| web      | Next.js app                                                                            | none                          | browsers                      |
 
 Each service has `domain`, `application`, `http` and `infrastructure` folders as far as it needs
 them. Shared code is limited to `packages/contracts` (Zod schemas for APIs, tools and errors) and

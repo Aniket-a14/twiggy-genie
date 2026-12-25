@@ -6,12 +6,12 @@ A commerce backend of small services, a remote MCP server with eight tools, and 
 Genie searches, fills the cart and asks before it orders. Diet, allergens, budget, opening hours and
 order confirmation are enforced in code, not left to a model.
 
-| | |
-| --- | --- |
-| Web app | https://twiggy-genie-orpin-nu.vercel.app |
-| API and MCP | https://3-105-143-132.sslip.io |
-| Evaluation token | `POST /api/eval/token` |
-| MCP endpoint | `/mcp` (bearer token) |
+|                  |                                          |
+| ---------------- | ---------------------------------------- |
+| Web app          | https://twiggy-genie-orpin-nu.vercel.app |
+| API and MCP      | https://3-105-143-132.sslip.io           |
+| Evaluation token | `POST /api/eval/token`                   |
+| MCP endpoint     | `/mcp` (bearer token)                    |
 
 The deployed server fixes the clock used for **opening hours** at 19:30 India time, so restaurants
 are open whenever it is tested. Order timing and token expiry use real time.
@@ -73,19 +73,19 @@ pnpm --filter @twiggy/web dev
 
 `pnpm env:init` copies [.env.example](.env.example) and generates the secrets.
 
-| Variable | Meaning |
-| --- | --- |
-| `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` | key pair for internal tokens (generated) |
-| `POSTGRES_PASSWORD`, `*_DB_PASSWORD` | database roles (generated) |
-| `ORDER_SERVICE_SECRET`, `DELIVERY_SERVICE_SECRET` | service credentials (generated) |
-| `LLM_PROVIDER`, `LLM_MODEL` | first model: `google`, `groq`, `openrouter` or `cloudflare` |
-| `LLM_FALLBACK_*`, `LLM_BACKUP_*` | second and third model, optional |
-| `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | provider keys |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | for `cloudflare` |
-| `OPENING_HOURS_CLOCK` | fixed `HH:MM` for opening hours; empty means real time |
-| `ORDER_STAGE_SECONDS` | seconds in each simulated stage (default 30) |
-| `EVAL_TOKENS_PER_MINUTE` | rate limit of the token endpoint (default 60) |
-| `GATEWAY_PORT` | local port (default 8080) |
+| Variable                                                             | Meaning                                                     |
+| -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`                                  | key pair for internal tokens (generated)                    |
+| `POSTGRES_PASSWORD`, `*_DB_PASSWORD`                                 | database roles (generated)                                  |
+| `ORDER_SERVICE_SECRET`, `DELIVERY_SERVICE_SECRET`                    | service credentials (generated)                             |
+| `LLM_PROVIDER`, `LLM_MODEL`                                          | first model: `google`, `groq`, `openrouter` or `cloudflare` |
+| `LLM_FALLBACK_*`, `LLM_BACKUP_*`                                     | second and third model, optional                            |
+| `GOOGLE_GENERATIVE_AI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | provider keys                                               |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`                      | for `cloudflare`                                            |
+| `OPENING_HOURS_CLOCK`                                                | fixed `HH:MM` for opening hours; empty means real time      |
+| `ORDER_STAGE_SECONDS`                                                | seconds in each simulated stage (default 30)                |
+| `EVAL_TOKENS_PER_MINUTE`                                             | rate limit of the token endpoint (default 60)               |
+| `GATEWAY_PORT`                                                       | local port (default 8080)                                   |
 
 Without a model key everything works except free-text chat.
 
@@ -150,8 +150,11 @@ npx @modelcontextprotocol/inspector --cli "$BASE_URL/mcp" --transport http \
     "twiggy": {
       "command": "npx",
       "args": [
-        "-y", "mcp-remote", "https://3-105-143-132.sslip.io/mcp",
-        "--header", "Authorization:${AUTH}"
+        "-y",
+        "mcp-remote",
+        "https://3-105-143-132.sslip.io/mcp",
+        "--header",
+        "Authorization:${AUTH}"
       ],
       "env": { "AUTH": "Bearer twg_..." }
     }
@@ -172,7 +175,43 @@ It creates one user per sample request in `data/raw/intents.json`, talks to Geni
 resulting carts, orders and tool calls against the dataset files. Options: `--url`, `--only 1,4`,
 `--usd-per-million-input` and `--usd-per-million-output`. A stopped run resumes under the same name.
 
-<!-- EVAL-RESULTS -->
+### Results
+
+Run 1, on 2026-12-25: all 40 intents, against a local copy of the stack at commit `c647958` (the code
+then live), with `google/gemini-3.5-flash-lite` only. Full report:
+[scripts/evaluation/results/run-1/report.md](scripts/evaluation/results/run-1/report.md).
+
+| Metric | Run 1 |
+| --- | --- |
+| Passed / failed / did not run | 39 / 1 / 0 |
+| Success rate | 97.5% |
+| Allergen, diet, budget and confirmation violations | 0 |
+| Tool calls per intent, average | 5.05 |
+| Turn latency, average / median / p95 | 4101 / 3657 / 14548 ms |
+| Model calls, tokens in / out | 192, 548196 / 5411 |
+| Model cost at the paid rate | $0.178, about $0.0045 per intent |
+
+Cost uses the [published rate](https://ai.google.dev/gemini-api/docs/pricing) of $0.30 per million
+input tokens and $2.50 per million output tokens. The run used the free tier, so nothing was charged.
+
+**The failure.** Intent 34 asked for "a dessert under 150" in Hyderabad, for a vegetarian with a
+tree-nut allergy. Nothing could have been ordered: the cheapest suitable item there costs ₹223.20
+with fee and tax. Genie said so correctly at first, then claimed it could find no vegetarian
+restaurant or dish in Hyderabad at all, which was false. The cause was in our code: Genie adds the
+₹150 the user stated to every search, so even the model's unfiltered search came back empty, with a
+message that blamed diet and allergies. An empty search now names the filters in force
+([search.test.ts](services/catalog/tests/search.test.ts)).
+
+**What the passes hide.** The judge checks carts, orders and the tool trace, not the wording of every
+reply, and it accepts a substitute once the scripted user says "you pick something suitable".
+Reading all 40 transcripts by hand showed problems it passed:
+
+- Two replies to English requests came in Hinglish (intents 5 and 23).
+- Genie told users to save an allergy that was already saved (24, 37, 38).
+- It said nothing matched and then found a match (9, 16).
+- One first turn ran out of steps and asked the user to rephrase (17).
+- Substitutes were loose: Bhel Puri for a dessert after offering snacks (20), and one Kadai Paneer
+  for "10 paneer biryanis" (5).
 
 ## Tests
 

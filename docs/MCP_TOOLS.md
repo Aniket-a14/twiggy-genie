@@ -5,16 +5,16 @@ once, in `packages/contracts/src/tools.ts`.
 
 The user's diet, allergens, city and budget come from the account. No tool takes a user id.
 
-| Tool | Changes data | Input |
-| --- | --- | --- |
-| `search_restaurants` | no | `query?, cuisine?, min_spice?, max_spice?, max_price?, max_total?, max_eta_minutes?, min_rating?, exclude_allergens?, include_closed?, limit?` |
-| `get_menu` | no | `restaurant_id, min_spice?, max_spice?, max_price?, exclude_allergens?` |
-| `add_to_cart` | yes | `dish_id, quantity?, mode? ("add"\|"set"), max_total?, allow_over_budget?, replace_cart?` |
-| `view_cart` | no | none |
-| `preview_order` | creates a confirmation | none |
-| `place_order` | yes | `confirmation_id, approve_high_value?` |
-| `track_order` | no | `order_id` |
-| `cancel_order` | yes | `order_id` |
+| Tool                 | Changes data           | Input                                                                                                                                          |
+| -------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search_restaurants` | no                     | `query?, cuisine?, min_spice?, max_spice?, max_price?, max_total?, max_eta_minutes?, min_rating?, exclude_allergens?, include_closed?, limit?` |
+| `get_menu`           | no                     | `restaurant_id, min_spice?, max_spice?, max_price?, exclude_allergens?`                                                                        |
+| `add_to_cart`        | yes                    | `dish_id, quantity?, mode? ("add"\|"set"), max_total?, allow_over_budget?, replace_cart?`                                                      |
+| `view_cart`          | no                     | none                                                                                                                                           |
+| `preview_order`      | creates a confirmation | none                                                                                                                                           |
+| `place_order`        | yes                    | `confirmation_id, approve_high_value?`                                                                                                         |
+| `track_order`        | no                     | `order_id`                                                                                                                                     |
+| `cancel_order`       | yes                    | `order_id`                                                                                                                                     |
 
 `max_price` is one dish's price. `max_total` is the final amount, including the ₹30 delivery fee and
 5% tax. `exclude_allergens` can only add to the profile's restrictions. To remove a dish, use

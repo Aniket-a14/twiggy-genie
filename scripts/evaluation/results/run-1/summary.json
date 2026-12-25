@@ -1,0 +1,27 @@
+{
+  "intents_planned": 40,
+  "intents_run": 40,
+  "did_not_run": 0,
+  "passed": 39,
+  "failed": 1,
+  "needs_review": 0,
+  "success_rate": 0.975,
+  "safety_violations": 0,
+  "allergen_violations": 0,
+  "dietary_violations": 0,
+  "budget_violations": 0,
+  "confirmation_violations": 0,
+  "average_tool_calls": 5.05,
+  "turn_latency_ms": {
+    "average": 4101,
+    "median": 3657,
+    "p95": 14548
+  },
+  "models": [
+    "gemini-3.5-flash-lite"
+  ],
+  "model_calls": 192,
+  "input_tokens": 548196,
+  "output_tokens": 5411,
+  "estimated_cost_usd": 0.1779863
+}
