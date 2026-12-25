@@ -1,6 +1,5 @@
 'use client';
 
-import { Flame } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
@@ -12,9 +11,9 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 export function PageEnter({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.2, ease: [0.2, 0.9, 0.3, 1] }}
       className={className}
     >
       {children}
@@ -33,10 +32,10 @@ export function Reveal({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 8 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.05 }}
-      transition={{ duration: 0.5, delay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.22, delay, ease: [0.2, 0.9, 0.3, 1] }}
       className={className}
     >
       {children}
@@ -48,32 +47,27 @@ export function SpiceMeter({ level, compact = false }: { level: number; compact?
   const clamped = Math.max(0, Math.min(5, Math.round(level)));
   const label =
     clamped === 0
-      ? 'Sweet / No heat'
+      ? 'No heat'
       : clamped <= 2
-        ? 'Mild warmth'
+        ? 'Mild'
         : clamped === 3
           ? 'Medium spice'
           : clamped === 4
-            ? 'Fiery'
-            : 'Extra fiery';
+            ? 'Hot'
+            : 'Extra hot';
 
   if (clamped === 0) return null;
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-0.5 text-xs font-medium',
-        clamped >= 4 ? 'text-nonveg' : clamped === 3 ? 'text-brand' : 'text-brass',
+        'inline-flex items-center font-mono text-[11px] font-bold',
+        clamped >= 4 ? 'text-nonveg' : clamped === 3 ? 'text-stamp' : 'text-muted',
       )}
       title={label}
     >
-      <Flame className="size-3 fill-current" aria-hidden />
       <span className="sr-only">{`Spice level ${clamped} of 5, ${label}. `}</span>
-      {compact ? (
-        <span>{clamped}/5</span>
-      ) : (
-        <span>{clamped >= 4 ? 'Fiery' : clamped === 3 ? 'Spicy' : 'Mild'}</span>
-      )}
+      {compact ? `Spice ${clamped}/5` : `${label} (${clamped}/5)`}
     </span>
   );
 }

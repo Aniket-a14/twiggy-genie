@@ -1,36 +1,39 @@
-import { Compass, Sparkles } from 'lucide-react';
 import Link from 'next/link';
+import { Perforation, RubberStamp, TornEdge } from '@/components/counter/paper-primitives';
 
 export default function NotFound() {
   return (
-    <main className="surface-obsidian flex min-h-dvh flex-col items-center justify-center px-4 text-center text-cream">
-      <span className="flex size-14 items-center justify-center rounded-full border border-brass-bright/40 bg-obsidian-card text-brass-bright">
-        <Sparkles className="size-6" aria-hidden />
-      </span>
-      <p className="mt-5 font-mono text-xs tracking-widest text-brass-bright uppercase">
-        404 · Table Not Found
-      </p>
-      <h1 className="mt-2 font-display text-4xl font-semibold text-cream sm:text-5xl">
-        This kitchen door is closed.
-      </h1>
-      <p className="mt-3 max-w-md text-sm text-cream/75">
-        The page you asked for does not exist. Head back to Genie or browse open kitchens.
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Link
-          href="/"
-          className="inline-flex h-11 items-center gap-2 rounded-full bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-dark"
-        >
-          <Sparkles className="size-4" aria-hidden />
-          Back to Genie
-        </Link>
-        <Link
-          href="/explore"
-          className="inline-flex h-11 items-center gap-2 rounded-full border border-brass-bright/40 px-6 text-sm font-medium text-cream hover:border-brass-bright"
-        >
-          <Compass className="size-4" aria-hidden />
-          Explore kitchens
-        </Link>
+    <main className="counter-surface flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md shadow-slip-lg">
+        <TornEdge position="top" tone="thermal" />
+        <div className="overflow-x-clip border-x border-ink/25 bg-thermal px-6 py-6 text-ink">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-muted">TICKET #404</span>
+            <RubberStamp tone="stamp" rotate="4deg">
+              NOT ON MENU
+            </RubberStamp>
+          </div>
+          <h1 className="mt-3 font-display text-4xl font-extrabold uppercase">No slip here</h1>
+          <p className="mt-2 text-sm text-muted">
+            That page is not on this counter. Go back to Genie or check the rate card.
+          </p>
+          <Perforation bleedClass="-mx-6" />
+          <div className="mt-2 flex flex-wrap gap-2.5">
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center rounded-[2px] border-2 border-stamp-dark bg-stamp px-4 font-mono text-xs font-bold text-thermal shadow-slip-sm hover:bg-stamp-dark"
+            >
+              Back to Genie
+            </Link>
+            <Link
+              href="/explore"
+              className="inline-flex h-9 items-center rounded-[2px] border border-ink/45 bg-thermal px-4 font-mono text-xs font-bold text-ink shadow-slip-sm hover:bg-bill-yellow"
+            >
+              Open rate card
+            </Link>
+          </div>
+        </div>
+        <TornEdge position="bottom" tone="thermal" />
       </div>
     </main>
   );

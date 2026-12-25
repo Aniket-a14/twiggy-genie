@@ -1,26 +1,14 @@
 'use client';
 
 import type { Conversation } from '@twiggy/contracts';
-import {
-  ArrowUp,
-  ChevronUp,
-  Compass,
-  History,
-  MessageSquare,
-  ShieldCheck,
-  Sparkles,
-  SquarePen,
-  Trash2,
-  X,
-} from 'lucide-react';
-import dynamic from 'next/dynamic';
+import { ArrowUp, ChevronUp, History, Plus, Trash2, X } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { BillRow, OrderSpikeIcon, RubberStamp } from '@/components/counter/paper-primitives';
 import { CartPanel } from '@/components/genie/cart-panel';
 import { Results } from '@/components/genie/results';
 import { ToolStep } from '@/components/genie/tool-trace';
 import { Header } from '@/components/header';
-import type { GenieState } from '@/components/three/genie-orb-3d';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
 import { api } from '@/lib/api';
@@ -29,40 +17,19 @@ import { useChat } from '@/lib/use-chat';
 import { useProfile } from '@/lib/use-profile';
 import { cn, rupee } from '@/lib/utils';
 
-const GenieOrb3D = dynamic(
-  () => import('@/components/three/genie-orb-3d').then((mod) => mod.GenieOrb3D),
-  {
-    ssr: false,
-    loading: () => (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-brass/40 bg-obsidian text-brass-bright">
-        <Sparkles className="size-4" aria-hidden />
-      </span>
-    ),
-  },
-);
-
 type Summary = Pick<Conversation, 'id' | 'title' | 'updated_at'>;
 
-const IDEAS = [
-  {
-    tag: 'Spicy & Fast',
-    prompt: 'Something spicy under ₹300 that arrives in 30 minutes',
-  },
-  {
-    tag: 'Wholesome',
-    prompt: 'A light vegetarian lunch',
-  },
-  {
-    tag: 'Hinglish Sweet',
-    prompt: 'Kuch meetha under ₹200',
-  },
+const SAMPLE_ORDERS = [
+  'Something spicy under ₹300 that arrives in 30 minutes',
+  'A light vegetarian lunch',
+  'Kuch meetha under ₹200',
 ];
 
 const PENDING_COPY: Record<string, { title: string; confirm: string }> = {
-  place: { title: 'Ready to send this order to the kitchen?', confirm: 'Yes, place it' },
-  high_value: { title: 'High-value order confirmation (above ₹2,000)', confirm: 'Yes, place it' },
-  over_budget: { title: 'This exceeds your saved budget — proceed anyway?', confirm: 'Yes' },
-  replace_cart: { title: 'Replace your current cart with the new restaurant?', confirm: 'Yes' },
+  place: { title: 'Send this bill to the kitchen?', confirm: 'Yes, place it' },
+  high_value: { title: 'Order is above ₹2,000 — still send it?', confirm: 'Yes, place it' },
+  over_budget: { title: 'This crosses your saved rupee cap — go ahead?', confirm: 'Yes' },
+  replace_cart: { title: 'Clear current bill and switch kitchen?', confirm: 'Yes' },
 };
 
 export function Genie({
@@ -79,6 +46,7 @@ export function Genie({
   const [cartOpen, setCartOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [chats, setChats] = useState<Summary[]>([]);
+  const [justStamped, setJustStamped] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const checkoutFired = useRef(false);
 
@@ -92,16 +60,15 @@ export function Genie({
     loadChats();
   }, [loadChats]);
 
-  // Refresh conversation history once a turn completes
   const prevBusy = useRef(false);
   useEffect(() => {
     if (prevBusy.current && !busy) {
       loadChats();
+      setJustStamped(false);
     }
     prevBusy.current = busy;
   }, [busy, loadChats]);
 
-  // Trigger automatic checkout if routed from /explore or /restaurants/[id] with ?checkout=1
   useEffect(() => {
     if (autoCheckout && !checkoutFired.current && cart && cart.items.length > 0 && cart.can_order) {
       checkoutFired.current = true;
@@ -110,10 +77,13 @@ export function Genie({
     }
   }, [autoCheckout, cart, send]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: they are what should trigger scrolling.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when turns, confirmation, or mobile bill dock change.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
-  }, [turns, pending]);
+    const id = requestAnimationFrame(() => {
+      end.current?.scrollIntoView({ block: 'end' });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [turns, pending, cartOpen]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -130,30 +100,24 @@ export function Genie({
     }
   }
 
+  function handleConfirm() {
+    setJustStamped(true);
+    send('Yes', 'confirm');
+  }
+
   const lastTurn = turns.at(-1);
   const runningTool =
     busy &&
     lastTurn?.role === 'assistant' &&
     lastTurn.parts.some((p) => p.kind === 'tool' && p.status === 'running');
 
-  const genieState: GenieState = runningTool
-    ? 'tool'
+  const padStatus = runningTool
+    ? 'CHECKING KITCHEN…'
     : busy
-      ? 'thinking'
+      ? 'WRITING SLIP…'
       : pending
-        ? 'confirm'
-        : 'idle';
-
-  const statusLine =
-    genieState === 'tool'
-      ? 'Inspecting live kitchens & menus…'
-      : genieState === 'thinking'
-        ? 'Genie is composing your order…'
-        : genieState === 'confirm'
-          ? 'Waiting for your confirmation'
-          : profile
-            ? `${profile.city} · ${profile.diet.toUpperCase()}${profile.budget ? ` · Cap ${rupee(profile.budget)}` : ''}`
-            : 'Ready to build your order';
+        ? 'WAITING FOR YOUR YES'
+        : 'COUNTER READY';
 
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
@@ -171,26 +135,36 @@ export function Genie({
     />
   );
 
-  const historyContent = (
-    <div className="flex h-full flex-col p-3.5">
-      <div className="flex items-center justify-between pb-3">
-        <span className="font-mono text-[11px] font-semibold tracking-widest text-brass uppercase">
-          Past Chats
-        </span>
+  const spikeContent = (
+    <div className="flex h-full flex-col p-3 text-board-text">
+      <div className="flex items-center justify-between gap-2 border-b border-counter-line pb-2.5">
+        <div className="flex items-center gap-2">
+          <OrderSpikeIcon className="h-9 w-7" />
+          <div>
+            <p className="font-display text-base leading-none font-extrabold tracking-wide uppercase">
+              Order Spike
+            </p>
+            <p className="mt-0.5 font-mono text-[10px] text-board-text/70">Past slips · 30d</p>
+          </div>
+        </div>
         <Link
           href="/"
           onClick={() => setHistoryOpen(false)}
-          className="inline-flex items-center gap-1 rounded-full bg-brand-tint px-2.5 py-1 text-xs font-semibold text-brand-dark hover:bg-brand/15"
+          className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-board-rate bg-bill-yellow px-2 font-mono text-[11px] font-bold text-ink hover:bg-[#efe28c]"
         >
-          <SquarePen className="size-3" aria-hidden />
+          <Plus className="size-3" aria-hidden="true" />
           New
         </Link>
       </div>
-      <div className="flex-1 space-y-1.5 overflow-y-auto">
+
+      <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-0.5">
         {chats.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line p-3 text-xs text-muted">
-            Your conversations with Genie appear here for 30 days.
-          </p>
+          <div className="kraft-paper rounded-[2px] border border-kraft-dark/60 p-3 text-xs text-ink">
+            <p className="font-hand text-base font-bold">Spike is empty.</p>
+            <p className="mt-0.5 font-mono text-[11px] text-ink/80">
+              Your past Genie slips pin here for 30 days.
+            </p>
+          </div>
         ) : (
           chats.map((chat) => {
             const active = chat.id === conversationId;
@@ -198,13 +172,16 @@ export function Genie({
               <div
                 key={chat.id}
                 className={cn(
-                  'group flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs transition-colors',
+                  'group flex items-center gap-2 rounded-[2px] border px-2.5 py-2 font-mono text-xs transition-colors shadow-slip-sm',
                   active
-                    ? 'border-brand/35 bg-brand-tint/70 font-semibold text-brand-dark'
-                    : 'border-transparent hover:border-line hover:bg-cream',
+                    ? 'border-ink bg-bill-yellow font-bold text-ink'
+                    : 'border-ink/30 bg-thermal text-ink hover:bg-bill-yellow/75',
                 )}
               >
-                <MessageSquare className="size-3.5 shrink-0 opacity-60" aria-hidden />
+                <span
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-full border border-ink/45 bg-counter"
+                />
                 <Link
                   href={`/?c=${chat.id}`}
                   onClick={() => setHistoryOpen(false)}
@@ -216,288 +193,340 @@ export function Genie({
                   type="button"
                   onClick={() => deleteChat(chat.id)}
                   aria-label={`Delete chat: ${chat.title}`}
-                  className="cursor-pointer rounded p-1 text-muted opacity-60 hover:bg-nonveg/10 hover:text-nonveg hover:opacity-100"
+                  className="cursor-pointer rounded-[2px] p-1 text-muted hover:bg-bill-pink hover:text-nonveg"
                 >
-                  <Trash2 className="size-3" aria-hidden />
+                  <Trash2 className="size-3" aria-hidden="true" />
                 </button>
               </div>
             );
           })
         )}
       </div>
-      <div className="mt-3 border-t border-line pt-3">
+
+      <div className="mt-3 flex flex-col gap-1.5 border-t border-counter-line pt-3 font-mono text-[11px]">
         <Link
           href="/explore"
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-cream px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-brass hover:bg-brass-soft"
+          className="flex items-center justify-center rounded-[2px] border border-board-text/35 bg-board px-3 py-1.5 font-bold text-board-text hover:border-board-rate"
         >
-          <Compass className="size-3.5 text-brand" aria-hidden />
-          Browse all kitchens
+          Open rate card
+        </Link>
+        <Link
+          href="/credits"
+          className="text-center text-[10px] text-board-text/70 underline underline-offset-4 hover:text-board-rate"
+        >
+          Photo credits
         </Link>
       </div>
     </div>
   );
 
   return (
-    <div className="surface-parchment flex h-dvh flex-col">
+    <div className="counter-surface flex h-dvh flex-col overflow-hidden">
       <Header />
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 overflow-hidden">
-        {/* Desktop left history rail */}
+        {/* Desktop Left Rail: Steel Spike with Past Slips */}
         <aside
           aria-label="Conversation history"
-          className="hidden w-60 shrink-0 border-r border-line/90 bg-card/65 xl:flex xl:flex-col"
+          className="hidden w-60 shrink-0 border-r border-counter-line bg-counter-deep/85 xl:flex xl:flex-col"
         >
-          {historyContent}
+          {spikeContent}
         </aside>
 
-        {/* Main Genie chat stage */}
-        <main className="flex min-w-0 flex-1 flex-col">
-          {/* Genie live presence bar */}
-          <div className="flex items-center justify-between gap-2 border-b border-line/80 bg-card/75 px-3 py-2 backdrop-blur-sm sm:px-5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <GenieOrb3D state={genieState} size={40} />
-              <div className="min-w-0">
-                <p className="font-display text-sm font-semibold text-ink sm:text-base">
-                  Genie Concierge
+        {/* Center: The Waiter's Order Pad resting on the bottle-green counter */}
+        <main className="flex min-w-0 flex-1 flex-col p-2 sm:p-3.5">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border-2 border-ink bg-thermal shadow-slip-lg">
+            {/* Clipboard / Pad Metal Binding Strip */}
+            <div className="flex items-center justify-between gap-2 border-b-2 border-ink bg-board px-3 py-2 text-board-text sm:px-4">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className={cn(
+                    'shrink-0 border px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold uppercase',
+                    pending
+                      ? 'border-stamp bg-stamp text-thermal'
+                      : busy
+                        ? 'border-board-rate bg-bill-yellow text-ink'
+                        : 'border-board-rate/70 bg-counter text-board-rate',
+                  )}
+                >
+                  {padStatus}
+                </span>
+                <p className="truncate font-mono text-[11px] text-board-text/85">
+                  {profile
+                    ? `${profile.city} · ${profile.diet.toUpperCase()}${profile.budget ? ` · CAP ${rupee(profile.budget)}` : ''}`
+                    : 'WAITER ORDER PAD'}
                 </p>
-                <p className="truncate font-mono text-[11px] text-muted">{statusLine}</p>
               </div>
-            </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setHistoryOpen(true)}
-                aria-label="Open past chats"
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-card px-3 text-xs font-medium text-ink hover:border-brass xl:hidden"
-              >
-                <History className="size-3.5 text-brass" aria-hidden />
-                <span>Chats</span>
-              </button>
-              <Link
-                href="/explore"
-                className="hidden h-8 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-xs font-medium text-ink transition-colors hover:border-brass hover:bg-brass-soft sm:inline-flex"
-              >
-                <Compass className="size-3.5 text-brand" aria-hidden />
-                <span>Browse kitchens</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Mobile / tablet history drawer */}
-          {historyOpen && (
-            <div className="fixed inset-0 z-50 flex bg-obsidian/50 backdrop-blur-xs xl:hidden">
-              <div className="relative h-full w-72 max-w-[85vw] bg-card shadow-2xl">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setHistoryOpen(false)}
-                  aria-label="Close past chats"
-                  className="absolute top-3 right-3 rounded-full p-1.5 text-muted hover:bg-cream"
+                  onClick={() => setHistoryOpen(true)}
+                  aria-label="Open past chats"
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[2px] border border-board-text/40 bg-counter px-2 font-mono text-[11px] font-bold text-board-text hover:border-board-rate xl:hidden"
                 >
-                  <X className="size-4" aria-hidden />
+                  <History className="size-3" aria-hidden="true" />
+                  <span>Slips</span>
                 </button>
-                <div className="h-full pt-8">{historyContent}</div>
+                <Link
+                  href="/explore"
+                  className="hidden h-7 items-center rounded-[2px] border border-board-text/40 bg-counter px-2.5 font-mono text-[11px] font-bold text-board-text hover:border-board-rate sm:inline-flex"
+                >
+                  Rate card
+                </Link>
               </div>
-              <button
-                type="button"
-                aria-label="Close overlay"
-                className="flex-1"
-                onClick={() => setHistoryOpen(false)}
-              />
             </div>
-          )}
 
-          {/* Chat messages viewport */}
-          <div className="flex-1 space-y-4 overflow-y-auto px-3.5 py-5 sm:px-6" aria-live="polite">
-            {turns.length === 0 && (
-              <div className="mx-auto max-w-xl space-y-6 py-6 text-center sm:py-10">
-                <div className="mx-auto flex size-16 items-center justify-center rounded-3xl border border-brass/35 bg-obsidian text-brass-bright shadow-lg">
-                  <GenieOrb3D state="idle" size={54} />
+            {/* Mobile / Tablet Order Spike Drawer */}
+            {historyOpen && (
+              <div className="fixed inset-0 z-50 flex bg-[#0a1c15]/80 xl:hidden">
+                <div className="relative h-full w-72 max-w-[85vw] border-r-2 border-counter-edge bg-counter-deep shadow-slip-lg">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen(false)}
+                    aria-label="Close past chats"
+                    className="absolute top-3 right-3 rounded-[2px] border border-board-text/30 p-1 text-board-text hover:border-board-rate"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                  <div className="h-full pt-8">{spikeContent}</div>
                 </div>
-
-                <div className="space-y-2">
-                  <p className="font-mono text-[11px] font-semibold tracking-widest text-brass uppercase">
-                    English &amp; Hinglish · Verified Kitchens
-                  </p>
-                  <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                    What are you in the mood for?
-                  </h1>
-                  <p className="mx-auto max-w-md text-sm leading-relaxed text-muted">
-                    Genie keeps to your diet, allergies and budget, and asks before it orders.
-                  </p>
-                </div>
-
-                {profile && (
-                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-veg/30 bg-veg/8 px-3 py-1 font-medium text-veg">
-                      <ShieldCheck className="size-3.5" aria-hidden />
-                      {profile.diet}
-                    </span>
-                    <span className="rounded-full border border-line bg-card px-3 py-1 font-medium text-ink">
-                      {profile.city}
-                    </span>
-                    {profile.allergens.length > 0 && (
-                      <span className="rounded-full border border-nonveg/30 bg-nonveg/8 px-3 py-1 font-medium text-nonveg">
-                        No {profile.allergens.join(', ').replaceAll('_', ' ')}
-                      </span>
-                    )}
-                    {profile.budget !== null && (
-                      <span className="tabular-nums rounded-full border border-brass/35 bg-brass-soft px-3 py-1 font-semibold text-ink">
-                        Cap {rupee(profile.budget)}
-                      </span>
-                    )}
-                  </div>
-                )}
-
-                <div className="grid gap-2.5 text-left sm:grid-cols-3">
-                  {IDEAS.map((idea) => (
-                    <button
-                      key={idea.prompt}
-                      type="button"
-                      onClick={() => send(idea.prompt)}
-                      className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-line bg-card p-3.5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-brass hover:shadow-md"
-                    >
-                      <span className="font-mono text-[10px] font-semibold tracking-wider text-brand uppercase">
-                        {idea.tag}
-                      </span>
-                      <span className="mt-1.5 text-sm leading-snug font-medium text-ink group-hover:text-brand-dark">
-                        {idea.prompt}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                <button
+                  type="button"
+                  aria-label="Close overlay"
+                  className="flex-1"
+                  onClick={() => setHistoryOpen(false)}
+                />
               </div>
             )}
 
-            {turns.map((turn) =>
-              turn.role === 'user' ? (
-                <div key={turn.id} className="flex justify-end">
-                  <p className="w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-brand px-4 py-2.5 text-sm leading-relaxed font-medium text-white shadow-sm sm:text-[15px]">
-                    {turn.parts[0]?.kind === 'text' ? turn.parts[0].text : ''}
-                  </p>
-                </div>
-              ) : (
-                <div key={turn.id} className="space-y-2.5">
-                  {turn.parts.length === 0 && (
-                    <div className="inline-flex items-center gap-2 rounded-2xl border border-line bg-card px-4 py-2.5 text-sm text-muted">
-                      <Sparkles className="size-4 animate-pulse text-brand" aria-hidden />
-                      <span>Thinking…</span>
+            {/* Ruled Order Pad Writing Area */}
+            <div
+              className="pad-ruled min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-3.5 py-4 sm:px-6 sm:py-5"
+              aria-live="polite"
+            >
+              {turns.length === 0 && (
+                <div className="mx-auto max-w-xl space-y-5 py-2 sm:py-4">
+                  {/* Pad Sheet Header */}
+                  <div className="border-b-2 border-ink pb-3">
+                    <p className="font-hand text-lg font-bold text-ballpoint">
+                      Genie at the counter — pen ready
+                    </p>
+                    <h1 className="mt-1 font-display text-4xl leading-none font-extrabold text-ink uppercase sm:text-5xl">
+                      Bolo, kya khaoge?
+                    </h1>
+                    <p className="mt-2 text-sm leading-relaxed text-ink/85">
+                      Ask in English or Hinglish. Your diet, allergies and rupee cap stay locked on
+                      the server, and nothing goes to the kitchen until you press Yes.
+                    </p>
+                  </div>
+
+                  {/* Active Khata Ledger Strip */}
+                  {profile && (
+                    <div className="flex flex-wrap gap-1.5 font-mono text-[11px] font-bold">
+                      <span className="border border-veg bg-thermal px-2 py-1 text-veg uppercase">
+                        Diet: {profile.diet}
+                      </span>
+                      <span className="border border-ink/35 bg-thermal px-2 py-1 text-ink uppercase">
+                        City: {profile.city}
+                      </span>
+                      {profile.allergens.length > 0 && (
+                        <span className="border border-nonveg bg-bill-pink px-2 py-1 text-nonveg uppercase">
+                          No {profile.allergens.join(', ').replaceAll('_', ' ')}
+                        </span>
+                      )}
+                      {profile.budget !== null && (
+                        <span className="border border-bill-yellow-line bg-bill-yellow px-2 py-1 text-ink tabular-nums">
+                          Cap {rupee(profile.budget)}
+                        </span>
+                      )}
                     </div>
                   )}
-                  {turn.parts.map((part, index) => {
-                    const key = `${turn.id}-${index}`;
-                    if (part.kind === 'tool') return <ToolStep key={key} part={part} />;
-                    if (part.kind === 'result') {
-                      return <Results key={key} part={part} onAdd={(id) => change(id, 1, 'add')} />;
-                    }
-                    return (
-                      <p
-                        key={key}
-                        className="w-fit max-w-[94%] whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-line bg-card px-4 py-3 text-sm leading-relaxed text-ink shadow-xs sm:text-[15px]"
-                      >
-                        <Bold text={part.text} />
-                      </p>
-                    );
-                  })}
-                </div>
-              ),
-            )}
 
-            {/* Unmistakable, immediate confirmation panel — zero animation delay */}
-            {pending && !busy && (
-              <div className="rounded-2xl border-2 border-brand/45 bg-card p-4 shadow-md">
-                <p className="font-mono text-[11px] font-semibold tracking-wider text-brand uppercase">
-                  Confirmation Required
-                </p>
-                <p className="mt-1 font-display text-base font-semibold text-ink">
-                  {PENDING_COPY[pending]?.title ?? 'Please confirm to continue'}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2.5">
-                  <Button onClick={() => send('Yes', 'confirm')}>
-                    {pending === 'place' || pending === 'high_value' ? 'Yes, place it' : 'Yes'}
-                  </Button>
-                  <Button variant="outline" onClick={() => send('No', 'decline')}>
-                    No
-                  </Button>
+                  {/* Quick Scribbled Sample Orders (ruled list, not 3 feature boxes) */}
+                  <div className="space-y-1.5">
+                    <p className="font-mono text-[11px] font-bold text-muted uppercase">
+                      Try calling out an order:
+                    </p>
+                    <div className="divide-y divide-dashed divide-ink/30 border-y border-ink/35 bg-thermal/90">
+                      {SAMPLE_ORDERS.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          onClick={() => send(prompt)}
+                          className="group flex w-full cursor-pointer items-baseline justify-between gap-3 px-2.5 py-2.5 text-left transition-colors hover:bg-bill-yellow"
+                        >
+                          <span className="font-hand text-base leading-snug font-bold text-ballpoint group-hover:text-ink sm:text-lg">
+                            “{prompt}”
+                          </span>
+                          <span className="shrink-0 font-mono text-xs font-bold text-ink">→</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
+              )}
+
+              {/* Conversation Slips */}
+              {turns.map((turn) =>
+                turn.role === 'user' ? (
+                  <div key={turn.id} className="flex justify-end">
+                    <div className="w-fit max-w-[88%] rounded-[2px] border border-bill-yellow-line bg-bill-yellow px-3.5 py-2.5 shadow-slip-sm">
+                      <span className="block font-mono text-[10px] font-bold text-ink/70 uppercase">
+                        You
+                      </span>
+                      <p className="mt-0.5 text-sm leading-relaxed font-medium text-ink sm:text-[15px]">
+                        {turn.parts[0]?.kind === 'text' ? turn.parts[0].text : ''}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={turn.id} className="min-w-0 space-y-2.5">
+                    {turn.parts.length === 0 && (
+                      <div className="inline-flex items-center gap-2 border border-ink/30 bg-thermal px-3 py-2 font-mono text-xs text-muted shadow-slip-sm">
+                        <span>Printing slip…</span>
+                      </div>
+                    )}
+                    {turn.parts.map((part, index) => {
+                      const key = `${turn.id}-${index}`;
+                      if (part.kind === 'tool') return <ToolStep key={key} part={part} />;
+                      if (part.kind === 'result') {
+                        return (
+                          <Results key={key} part={part} onAdd={(id) => change(id, 1, 'add')} />
+                        );
+                      }
+                      return (
+                        <div
+                          key={key}
+                          className="animate-slip-feed w-fit max-w-[95%] rounded-[2px] border border-ink/30 bg-thermal px-3.5 py-2.5 shadow-slip-sm"
+                        >
+                          <span className="block font-mono text-[10px] font-bold text-ballpoint uppercase">
+                            Genie · Waiter Note
+                          </span>
+                          <p className="mt-0.5 whitespace-pre-wrap text-sm leading-relaxed text-ink sm:text-[15px]">
+                            <Bold text={part.text} />
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ),
+              )}
+
+              {/* Unmistakable Confirmation Bill — zero animation delay, immediate readability */}
+              {pending && !busy && (
+                <div className="rounded-[2px] border-2 border-stamp bg-bill-pink p-4 shadow-slip">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-dashed border-stamp/45 pb-2.5">
+                    <div>
+                      <p className="font-display text-2xl leading-tight font-extrabold text-ink uppercase">
+                        {PENDING_COPY[pending]?.title ?? 'Confirm to continue'}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-ink/75">
+                        Single-use bill preview · nothing fires until you press Yes
+                      </p>
+                    </div>
+                    <RubberStamp tone="stamp" rotate="-3deg" slam={justStamped}>
+                      {justStamped ? 'CONFIRMED' : 'AWAITING YES'}
+                    </RubberStamp>
+                  </div>
+
+                  {cart && cart.items.length > 0 && (
+                    <div className="mt-2.5 space-y-1 border-b border-dashed border-stamp/40 pb-2.5">
+                      {cart.restaurant && (
+                        <p className="font-mono text-xs font-bold text-ink">
+                          {cart.restaurant.name}
+                          {cart.eta_minutes ? ` · ~${cart.eta_minutes} min` : ''} · Cash on delivery
+                        </p>
+                      )}
+                      <BillRow label="TOTAL PAYABLE" value={rupee(cart.total)} bold />
+                    </div>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap gap-2.5">
+                    <Button onClick={handleConfirm}>
+                      {pending === 'place' || pending === 'high_value' ? 'Yes, place it' : 'Yes'}
+                    </Button>
+                    <Button variant="outline" onClick={() => send('No', 'decline')}>
+                      No
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-[2px] border-2 border-nonveg bg-bill-pink px-3.5 py-2.5 font-mono text-xs font-bold text-nonveg"
+                >
+                  {error}
+                </p>
+              )}
+              <div ref={end} />
+            </div>
+
+            {/* Mobile Running Bill Expandable Tab */}
+            {count > 0 && (
+              <button
+                type="button"
+                onClick={() => setCartOpen(!cartOpen)}
+                aria-expanded={cartOpen}
+                className="flex cursor-pointer items-center justify-between border-t-2 border-ink bg-bill-yellow px-3.5 py-2.5 font-mono text-xs font-bold text-ink lg:hidden"
+              >
+                <span className="tabular-nums">
+                  {count} in cart · <span className="text-stamp">{rupee(cart?.total ?? 0)}</span>
+                </span>
+                <span className="inline-flex items-center gap-1 text-ink">
+                  {cartOpen ? 'Hide bill' : 'Open bill'}
+                  <ChevronUp
+                    className={cn('size-4 transition-transform', cartOpen && 'rotate-180')}
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+            )}
+            {cartOpen && count > 0 && (
+              <div className="max-h-[58dvh] overflow-y-auto border-t border-ink/35 bg-counter p-2.5 lg:hidden">
+                {cartPanel}
               </div>
             )}
 
-            {error && (
-              <p
-                role="alert"
-                className="rounded-xl border border-nonveg/35 bg-nonveg/8 px-3.5 py-2.5 text-sm font-medium text-nonveg"
+            {/* Order Pad Bottom Composer */}
+            <form
+              onSubmit={submit}
+              className="flex items-center gap-2 border-t-2 border-ink bg-thermal-deep px-2.5 py-2.5 sm:px-4"
+            >
+              <Link
+                href="/"
+                aria-label="New chat"
+                title="Start a new slip"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-[2px] border border-ink/40 bg-thermal text-ink shadow-slip-sm hover:bg-bill-yellow"
               >
-                {error}
-              </p>
-            )}
-            <div ref={end} />
+                <Plus className="size-4" aria-hidden="true" />
+              </Link>
+              <Input
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                maxLength={2000}
+                placeholder="Write what you want (English or Hinglish)…"
+                aria-label="Message to Genie"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                disabled={busy || !draft.trim()}
+                aria-label="Send"
+                className="size-10 shrink-0"
+              >
+                <ArrowUp className="size-4" aria-hidden="true" />
+              </Button>
+            </form>
           </div>
-
-          {/* Mobile expandable cart dock */}
-          {count > 0 && (
-            <button
-              type="button"
-              onClick={() => setCartOpen(!cartOpen)}
-              aria-expanded={cartOpen}
-              className="flex cursor-pointer items-center justify-between border-t border-brass/35 bg-obsidian px-4 py-2.5 text-sm font-semibold text-cream lg:hidden"
-            >
-              <span className="tabular-nums">
-                {count} in cart ·{' '}
-                <span className="text-brass-bright">{rupee(cart?.total ?? 0)}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 text-xs text-brass-bright">
-                {cartOpen ? 'Hide tray' : 'View tray'}
-                <ChevronUp
-                  className={cn('size-4 transition-transform', cartOpen && 'rotate-180')}
-                  aria-hidden
-                />
-              </span>
-            </button>
-          )}
-          {cartOpen && count > 0 && (
-            <div className="max-h-[58dvh] overflow-y-auto border-t border-line bg-card shadow-inner lg:hidden">
-              {cartPanel}
-            </div>
-          )}
-
-          {/* Message composer */}
-          <form
-            onSubmit={submit}
-            className="flex items-center gap-2 border-t border-line bg-card/90 px-3 py-3 backdrop-blur-sm sm:px-5"
-          >
-            <Link
-              href="/"
-              aria-label="New chat"
-              title="Start a new chat"
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-line bg-cream text-muted transition-colors hover:border-brass hover:text-ink"
-            >
-              <SquarePen className="size-4" aria-hidden />
-            </Link>
-            <Input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              maxLength={2000}
-              placeholder="Tell Genie what you want (English or Hinglish)…"
-              aria-label="Message to Genie"
-              className="rounded-full bg-cream/65"
-            />
-            <Button
-              type="submit"
-              size="icon"
-              disabled={busy || !draft.trim()}
-              aria-label="Send"
-              className="size-10 shrink-0"
-            >
-              <ArrowUp className="size-4" aria-hidden />
-            </Button>
-          </form>
         </main>
 
-        {/* Desktop persistent right Cart Tray */}
+        {/* Desktop Right Counter Area: Yellow Carbon-Copy Running Bill */}
         <aside
           aria-label="Live cart"
-          className="hidden w-88 shrink-0 overflow-y-auto border-l border-line/90 bg-card lg:block"
+          className="hidden w-92 shrink-0 overflow-y-auto py-3.5 pr-3.5 pl-1 lg:block"
         >
           {cartPanel}
         </aside>

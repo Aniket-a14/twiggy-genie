@@ -1,4 +1,4 @@
-/** Maps Twiggy dataset dishes and cuisines to bespoke Blender 3D studio renders. */
+/** Maps Twiggy dataset dishes and cuisines to photographs under public/art. */
 
 const DISH_SLUGS = new Set([
   'aloo-paratha',
@@ -79,60 +79,20 @@ export function cuisineImage(cuisine: string): string {
   return CUISINE_SLUGS.has(slug) ? `/art/cuisines/${slug}.webp` : '/art/dishes/default.webp';
 }
 
-export const HERO_FEAST_IMAGE = '/art/hero-feast.webp';
-
-export const CUISINE_META: Record<string, { tagline: string; accent: string }> = {
+/** fromRate is the cheapest dish price in the dataset for that cuisine. */
+export const CUISINE_META: Record<string, { tagline: string; fromRate: number }> = {
   'South Indian': {
-    tagline: 'Crisp fermented crepes, brass katoris & curry leaf',
-    accent: '#b8863b',
+    tagline: 'Dosa, idli, vada & filter-hot sambar',
+    fromRate: 184,
   },
   'North Indian': {
-    tagline: 'Copper kadais, velvety makhani & charred tandoor',
-    accent: '#c84316',
+    tagline: 'Dal makhani, paneer, parathas & butter chicken',
+    fromRate: 184,
   },
-  Biryani: { tagline: 'Saffron dum handis sealed with caramelized birista', accent: '#a85a14' },
-  Chinese: { tagline: 'Smoky wok-tossed noodles, chili glaze & scallion', accent: '#9f2618' },
-  'Street Food': { tagline: 'Crisp puris, butter-toasted pav & tangy tamarind', accent: '#c25210' },
-  Seafood: { tagline: 'Coastal coconut curries & masala-crusted tawa catch', accent: '#1e6b62' },
-  Healthy: { tagline: 'Warm millet khichdi, charred tikka & fresh bowls', accent: '#2f6f3e' },
-  Desserts: { tagline: 'Saffron rasmalai, rose-syrup jamun & fudge', accent: '#8f4720' },
+  Biryani: { tagline: 'Dum handis, raita & mirchi ka salan', fromRate: 184 },
+  'Street Food': { tagline: 'Pani puri, vada pav, pav bhaji & chaat', fromRate: 92 },
+  Chinese: { tagline: 'Wok noodles, fried rice & chilli paneer', fromRate: 184 },
+  Seafood: { tagline: 'Coastal prawn curry, tawa fish fry & crab', fromRate: 319 },
+  Healthy: { tagline: 'Millet khichdi, sprouts chaat & tikka bowls', fromRate: 218 },
+  Desserts: { tagline: 'Rasmalai, warm gulab jamun & chikki', fromRate: 100 },
 };
-
-export const FEATURED_SHOWCASE_DISHES = [
-  {
-    name: 'Mysore Masala Dosa',
-    cuisine: 'South Indian',
-    note: 'Crisp fermented crepe · garlic-chili chutney',
-  },
-  {
-    name: 'Hyderabadi Chicken Biryani',
-    cuisine: 'Biryani',
-    note: 'Saffron basmati · copper handi · birista',
-  },
-  {
-    name: 'Butter Chicken',
-    cuisine: 'North Indian',
-    note: 'Velvety makhani · kasuri methi · cream swirl',
-  },
-  {
-    name: 'Pani Puri',
-    cuisine: 'Street Food',
-    note: 'Six crisp puris · chilled mint-coriander pani',
-  },
-  { name: 'Prawn Curry', cuisine: 'Seafood', note: 'Coastal spiced gravy · tamarind · curry leaf' },
-  {
-    name: 'Gulab Jamun',
-    cuisine: 'Desserts',
-    note: 'Warm caramelized khoya · rose-cardamom syrup',
-  },
-  {
-    name: 'Veg Hakka Noodles',
-    cuisine: 'Chinese',
-    note: 'Smoky wok-tossed · julienned greens · soy',
-  },
-  {
-    name: 'Paneer Tikka Salad',
-    cuisine: 'Healthy',
-    note: 'Charred tandoori paneer · crisp herb greens',
-  },
-];

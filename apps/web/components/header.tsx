@@ -1,18 +1,16 @@
 'use client';
 
-import { Compass, LogOut, ReceiptText, Sparkles, UserRound } from 'lucide-react';
-import { motion } from 'motion/react';
+import { LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
-  { href: '/', label: 'Genie', icon: Sparkles },
-  { href: '/explore', label: 'Explore', icon: Compass },
-  { href: '/orders', label: 'Orders', icon: ReceiptText },
-  { href: '/profile', label: 'Profile', icon: UserRound },
+  { href: '/', label: 'Genie' },
+  { href: '/explore', label: 'Explore' },
+  { href: '/orders', label: 'Orders' },
+  { href: '/profile', label: 'Profile' },
 ] as const;
 
 export function Header() {
@@ -24,22 +22,22 @@ export function Header() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/90 bg-card/90 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-1.5 px-2.5 sm:h-16 sm:gap-2 sm:px-6">
+    <header className="sticky top-0 z-40 border-b-2 border-counter-edge bg-counter-deep text-board-text">
+      <div className="mx-auto flex h-13 max-w-7xl items-end justify-between gap-1.5 px-2 sm:h-14 sm:gap-2 sm:px-5">
         <Link
           href="/"
           aria-label="Twiggy Genie home"
-          className="group flex shrink-0 items-center gap-2 rounded-full py-1 text-ink sm:gap-2.5 sm:pr-2"
+          className="mb-2 flex shrink-0 items-center gap-1.5 text-board-text sm:mb-2.5 sm:gap-2"
         >
-          <span className="flex size-8 items-center justify-center rounded-full bg-obsidian text-brass-bright shadow-sm transition-transform duration-300 group-hover:scale-105">
-            <Sparkles className="size-4" aria-hidden />
+          <span className="border border-board-rate bg-stamp px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold text-thermal">
+            KOT
           </span>
-          <span className="hidden font-display text-lg font-semibold tracking-tight sm:inline sm:text-xl">
-            Twiggy <span className="italic text-brand">Genie</span>
+          <span className="hidden font-display text-xl leading-none font-extrabold tracking-wide uppercase sm:inline sm:text-2xl">
+            Twiggy Genie
           </span>
         </Link>
 
-        <nav className="flex items-center gap-0.5 sm:gap-1" aria-label="Main">
+        <nav className="flex min-w-0 items-end gap-0.5 sm:gap-1.5" aria-label="Main">
           {LINKS.map((link) => {
             const active =
               link.href === '/'
@@ -47,38 +45,35 @@ export function Header() {
                 : path === link.href ||
                   path.startsWith(`${link.href}/`) ||
                   (link.href === '/explore' && path.startsWith('/restaurants/'));
-            const Icon = link.icon;
             return (
               <Link
                 key={link.href}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3.5 sm:py-2 sm:text-sm',
-                  active ? 'text-brand-dark' : 'text-muted hover:text-ink',
+                  'relative inline-flex items-center whitespace-nowrap rounded-t-[2px] border border-b-0 px-2 py-2 font-mono text-[11px] font-bold transition-colors sm:px-3.5 sm:text-xs',
+                  active
+                    ? 'border-ink/40 bg-thermal text-ink shadow-slip-sm'
+                    : 'border-counter-line bg-counter text-board-text/85 hover:bg-counter-line/70 hover:text-board-text',
                 )}
               >
                 {active && (
-                  <motion.span
-                    layoutId="nav-active-pill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 -z-10 rounded-full border border-brand/20 bg-brand-tint"
-                  />
+                  <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-stamp" />
                 )}
-                <Icon className="hidden size-3.5 sm:block" aria-hidden />
                 <span>{link.label}</span>
               </Link>
             );
           })}
-          <Button
-            variant="ghost"
-            size="icon"
+
+          <button
+            type="button"
             onClick={signOut}
             aria-label="Sign out"
-            className="ml-0.5 size-8 text-muted hover:text-ink sm:ml-1 sm:size-9"
+            title="Sign out"
+            className="mb-1.5 ml-0.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-counter-line bg-counter text-board-text/80 transition-colors hover:border-board-rate hover:text-board-text sm:mb-2 sm:ml-1"
           >
-            <LogOut className="size-4" aria-hidden />
-          </Button>
+            <LogOut className="size-3.5" aria-hidden="true" />
+          </button>
         </nav>
       </div>
     </header>

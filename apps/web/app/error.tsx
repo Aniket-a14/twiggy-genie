@@ -1,7 +1,8 @@
 'use client';
 
-import { RotateCcw, TriangleAlert } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import Link from 'next/link';
+import { Perforation, RubberStamp, TornEdge } from '@/components/counter/paper-primitives';
 import { Button } from '@/components/ui/button';
 
 export default function AppError({
@@ -12,27 +13,37 @@ export default function AppError({
   reset: () => void;
 }) {
   return (
-    <main className="surface-parchment flex min-h-dvh flex-col items-center justify-center px-4 text-center">
-      <span className="flex size-14 items-center justify-center rounded-2xl border border-nonveg/30 bg-nonveg/10 text-nonveg">
-        <TriangleAlert className="size-6" aria-hidden />
-      </span>
-      <h1 className="mt-5 font-display text-3xl font-semibold text-ink">
-        Something went sideways in the kitchen
-      </h1>
-      <p className="mt-2 max-w-md text-sm text-muted">
-        {error.message || 'An unexpected error interrupted your session. Try reloading this view.'}
-      </p>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <Button onClick={reset}>
-          <RotateCcw className="size-4" aria-hidden />
-          Try again
-        </Button>
-        <Link
-          href="/"
-          className="inline-flex h-10 items-center rounded-full border border-line bg-card px-5 text-sm font-semibold text-ink hover:border-brass"
-        >
-          Return home
-        </Link>
+    <main className="counter-surface flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md shadow-slip-lg">
+        <TornEdge position="top" tone="pink" />
+        <div className="overflow-x-clip border-x border-nonveg/40 bg-bill-pink px-6 py-6 text-ink">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-bold text-nonveg">SLIP JAMMED</span>
+            <RubberStamp tone="nonveg" rotate="-4deg">
+              VOID SLIP
+            </RubberStamp>
+          </div>
+          <h1 className="mt-3 font-display text-3xl font-extrabold uppercase">
+            Something broke at the counter
+          </h1>
+          <p className="mt-2 text-sm text-ink/85">
+            {error.message || 'The ticket did not finish printing. Try reloading this slip.'}
+          </p>
+          <Perforation bleedClass="-mx-6" notchClass="bg-counter" lineClass="border-nonveg/35" />
+          <div className="mt-2 flex flex-wrap gap-2.5">
+            <Button onClick={reset}>
+              <RotateCcw className="size-3.5" aria-hidden="true" />
+              Try again
+            </Button>
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center rounded-[2px] border border-ink/45 bg-thermal px-4 font-mono text-xs font-bold text-ink shadow-slip-sm hover:bg-bill-yellow"
+            >
+              Back to counter
+            </Link>
+          </div>
+        </div>
+        <TornEdge position="bottom" tone="pink" />
       </div>
     </main>
   );

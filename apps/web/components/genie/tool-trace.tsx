@@ -3,41 +3,49 @@ import type { Part } from '@/lib/use-chat';
 import { cn } from '@/lib/utils';
 
 const LABELS: Record<string, string> = {
-  search_restaurants: 'Searching restaurants',
-  get_menu: 'Reading the menu',
-  add_to_cart: 'Updating the cart',
-  view_cart: 'Checking the cart',
-  preview_order: 'Preparing the summary',
-  place_order: 'Placing the order',
-  track_order: 'Tracking the order',
-  cancel_order: 'Cancelling the order',
+  search_restaurants: 'Searching kitchens',
+  get_menu: 'Reading menu',
+  add_to_cart: 'Writing to bill',
+  view_cart: 'Checking running bill',
+  preview_order: 'Preparing final bill',
+  place_order: 'Sending KOT to kitchen',
+  track_order: 'Checking kitchen status',
+  cancel_order: 'Cancelling ticket',
 };
 
+/** Waiter checklist line ticked off directly on the order pad. */
 export function ToolStep({ part }: { part: Extract<Part, { kind: 'tool' }> }) {
   const running = part.status === 'running';
   const failed = part.status === 'error';
-  const Icon = running ? LoaderCircle : failed ? TriangleAlert : Check;
 
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border px-3 py-2 text-xs',
-        running && 'border-brass/40 bg-brass-soft/75 text-ink',
-        failed && 'border-nonveg/35 bg-nonveg/8 text-nonveg',
-        !running && !failed && 'border-line bg-card/85 text-muted',
+        'flex flex-wrap items-center gap-x-2 gap-y-1 border-l-2 bg-thermal/90 px-2.5 py-1.5 font-mono text-xs',
+        running && 'border-ballpoint bg-bill-yellow/60 text-ink',
+        failed && 'border-nonveg bg-bill-pink/75 text-nonveg',
+        !running && !failed && 'border-veg text-ink',
       )}
     >
-      <Icon
-        aria-hidden
+      <span
+        aria-hidden="true"
         className={cn(
-          'size-3.5 shrink-0',
-          running && 'animate-spin text-brand',
-          failed && 'text-nonveg',
-          !running && !failed && 'text-veg',
+          'inline-flex size-4 shrink-0 items-center justify-center border bg-thermal',
+          running && 'border-ballpoint text-ballpoint',
+          failed && 'border-nonveg text-nonveg',
+          !running && !failed && 'border-veg text-veg',
         )}
-      />
-      <span className="font-semibold text-ink">{LABELS[part.tool] ?? part.tool}</span>
-      <code className="rounded-md border border-line/80 bg-cream px-1.5 py-0.5 font-mono text-[11px] text-ink">
+      >
+        {running ? (
+          <LoaderCircle className="size-3 animate-spin" />
+        ) : failed ? (
+          <TriangleAlert className="size-3" />
+        ) : (
+          <Check className="size-3 stroke-[3]" />
+        )}
+      </span>
+      <span className="font-bold text-ink">{LABELS[part.tool] ?? part.tool}</span>
+      <code className="border border-ink/25 bg-thermal-deep px-1.5 py-0.5 text-[11px] font-bold text-ink">
         {part.tool}
       </code>
       {part.summary && <span className="min-w-0 truncate text-muted">{part.summary}</span>}

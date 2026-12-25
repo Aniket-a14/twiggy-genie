@@ -9,7 +9,7 @@ import { type FoodProfile, ProfileFields } from '@/components/profile-fields';
 import { Button } from '@/components/ui/button';
 import { Card, Field, Input } from '@/components/ui/field';
 import { api, message } from '@/lib/api';
-import { HERO_FEAST_IMAGE } from '@/lib/art';
+import { dishImage } from '@/lib/art';
 
 const PILLARS = [
   { icon: Sparkles, text: 'Chat in natural English or Hinglish' },
@@ -68,8 +68,8 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         <div className="relative z-10 my-8 space-y-6">
           <div className="relative overflow-hidden rounded-3xl border border-brass-bright/25 bg-obsidian-card shadow-2xl">
             <Image
-              src={HERO_FEAST_IMAGE}
-              alt="Hammered brass Genie lamp surrounded by Indian biryani, butter chicken and spices"
+              src={dishImage('Hyderabadi Chicken Biryani')}
+              alt="Hyderabadi chicken biryani"
               width={1280}
               height={860}
               unoptimized

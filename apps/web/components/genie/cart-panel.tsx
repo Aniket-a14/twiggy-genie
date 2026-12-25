@@ -1,18 +1,10 @@
 'use client';
 
 import type { Cart } from '@twiggy/contracts';
-import {
-  AlertTriangle,
-  Clock,
-  MapPin,
-  Minus,
-  Plus,
-  ShoppingBag,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
-import Image from 'next/image';
+import { AlertTriangle, Clock, MapPin, Minus, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { DishPhoto } from '@/components/counter/dish-photo';
+import { BillRow, TornEdge } from '@/components/counter/paper-primitives';
 import { VegMark } from '@/components/genie/veg-mark';
 import { Button } from '@/components/ui/button';
 import { dishImage } from '@/lib/art';
@@ -27,46 +19,50 @@ interface Props {
   onCheckout: () => void;
 }
 
+/** The yellow carbon-copy running bill sitting beside the waiter's order pad. */
 export function CartPanel({ cart, error, busy, onQuantity, onClear, onCheckout }: Props) {
   const alert = error && (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-xl border border-nonveg/35 bg-nonveg/8 p-3 text-sm font-medium text-nonveg"
+      className="flex items-start gap-2 rounded-[2px] border-2 border-nonveg bg-bill-pink p-2.5 font-mono text-xs font-bold text-nonveg"
     >
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>{error}</span>
     </div>
   );
 
   if (!cart) {
     return (
-      <div className="space-y-3 p-5 text-sm text-muted">
-        <div className="h-5 w-32 animate-pulse rounded bg-cream-deep" />
-        <div className="h-16 w-full animate-pulse rounded-xl bg-cream-deep/70" />
-        <p>{error || 'Loading your tray…'}</p>
+      <div className="border border-bill-yellow-line bg-bill-yellow p-4 font-mono text-xs text-ink/80 shadow-slip">
+        <p className="font-bold uppercase">Running Bill</p>
+        <p className="mt-2">{error || 'Pulling up your bill sheet…'}</p>
       </div>
     );
   }
 
   if (cart.items.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center space-y-3 p-6 text-center">
-        <span className="flex size-12 items-center justify-center rounded-2xl border border-line bg-cream text-brass">
-          <ShoppingBag className="size-5" aria-hidden />
-        </span>
-        <div className="space-y-1">
-          <p className="font-display text-base font-semibold text-ink">Your tray is empty</p>
-          <p className="text-xs leading-relaxed text-muted">
-            Ask Genie for a craving or add dishes from any kitchen menu.
+      <div className="shadow-slip">
+        <TornEdge position="top" tone="yellow" />
+        <div className="space-y-3 border-x border-bill-yellow-line bg-bill-yellow px-4 py-5 text-ink">
+          <div className="flex items-center justify-between border-b border-bill-yellow-line pb-2 font-mono text-[11px] font-bold">
+            <span>RUNNING BILL</span>
+            <span className="text-ink/70">BLANK</span>
+          </div>
+          <p className="font-hand text-lg font-bold text-ballpoint">Nothing on the bill yet.</p>
+          <p className="text-xs leading-relaxed text-ink/80">
+            Ask Genie for what you want, or add dishes from the rate card. Items and totals write
+            themselves here.
           </p>
+          <Link
+            href="/explore"
+            className="inline-flex h-8 items-center rounded-[2px] border border-ink/50 bg-thermal px-3 font-mono text-xs font-bold text-ink shadow-slip-sm hover:bg-white"
+          >
+            Open rate card
+          </Link>
+          {alert}
         </div>
-        <Link
-          href="/explore"
-          className="inline-flex items-center rounded-full border border-line bg-cream px-4 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-brass hover:bg-brass-soft"
-        >
-          Browse kitchens
-        </Link>
-        {alert}
+        <TornEdge position="bottom" tone="yellow" />
       </div>
     );
   }
@@ -78,161 +74,188 @@ export function CartPanel({ cart, error, busy, onQuantity, onClear, onCheckout }
   const overBudget = cart.spending_limit !== null && cart.total > cart.spending_limit;
 
   return (
-    <div className="space-y-4 p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-2 border-b border-line pb-3">
-        <div className="min-w-0">
-          <p className="font-mono text-[10px] font-semibold tracking-widest text-brass uppercase">
-            Live Order Tray
-          </p>
-          {cart.restaurant ? (
-            <Link
-              href={`/restaurants/${cart.restaurant.id}`}
-              className="mt-0.5 block truncate font-display text-lg font-semibold text-ink hover:text-brand"
-            >
-              {cart.restaurant.name}
-            </Link>
-          ) : (
-            <h2 className="mt-0.5 font-display text-lg font-semibold text-ink">Your cart</h2>
-          )}
-        </div>
-        <Button size="icon" variant="ghost" onClick={onClear} aria-label="Empty the cart">
-          <Trash2 className="size-4 text-muted" aria-hidden />
-        </Button>
-      </div>
+    <div className="relative">
+      {/* Pink triplicate carbon sheet peeking out behind the yellow running bill */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-1 top-2 -bottom-1.5 hidden translate-x-1.5 rotate-[1.4deg] border border-bill-pink-line bg-bill-pink shadow-slip-sm lg:block"
+      />
 
-      {/* Budget meter if user set a spending limit */}
-      {cart.spending_limit !== null && budgetRatio !== null && (
-        <div className="space-y-1.5 rounded-xl border border-line bg-cream/65 p-3">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-muted">Budget cap</span>
-            <span
-              className={cn('tabular-nums font-semibold', overBudget ? 'text-nonveg' : 'text-ink')}
-            >
-              {rupee(cart.total)} / {rupee(cart.spending_limit)}
-            </span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-cream-deep">
-            <div
-              style={{ width: `${budgetRatio}%` }}
-              className={cn(
-                'h-full rounded-full transition-all duration-300',
-                overBudget ? 'bg-nonveg' : budgetRatio > 85 ? 'bg-brass' : 'bg-veg',
+      <div className="relative z-10 shadow-slip">
+        <TornEdge position="top" tone="yellow" />
+        <div className="space-y-3.5 border-x border-bill-yellow-line bg-bill-yellow px-4 py-3.5 text-ink">
+          {/* Bill Header */}
+          <div className="flex items-start justify-between gap-2 border-b-2 border-ink pb-2.5">
+            <div className="min-w-0">
+              {cart.restaurant ? (
+                <Link
+                  href={`/restaurants/${cart.restaurant.id}`}
+                  className="block truncate font-display text-2xl leading-none font-extrabold text-ink hover:text-stamp"
+                >
+                  {cart.restaurant.name}
+                </Link>
+              ) : (
+                <h2 className="font-display text-2xl leading-none font-extrabold text-ink">
+                  Your bill
+                </h2>
               )}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Line items */}
-      <ul className="space-y-3">
-        {cart.items.map((item) => (
-          <li
-            key={item.dish_id}
-            className="flex items-start gap-2.5 rounded-xl border border-line/80 bg-cream/40 p-2.5"
-          >
-            <Image
-              src={dishImage(item.name)}
-              alt=""
-              width={44}
-              height={44}
-              unoptimized
-              className="size-11 shrink-0 rounded-lg bg-obsidian object-cover"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start gap-1.5">
-                <VegMark type={item.veg_type} className="mt-0.5" />
-                <span className="text-sm leading-tight font-medium text-ink">{item.name}</span>
-              </div>
-              <span className="mt-1 block tabular-nums text-xs font-semibold text-muted">
-                {rupee(item.line_total)}
-              </span>
-              {item.allergens.length > 0 && (
-                <span className="mt-0.5 block text-[11px] text-muted">
-                  Allergens: {item.allergens.join(', ').replaceAll('_', ' ')}
-                </span>
-              )}
-              {item.blocked_by.map((reason) => (
-                <span key={reason.code} className="mt-1 block text-xs font-semibold text-nonveg">
-                  {reason.message}
-                </span>
-              ))}
+              <p className="mt-1 font-mono text-[10px] font-bold text-ink/70 uppercase">
+                Running Bill · Duplicate Copy
+              </p>
             </div>
-
-            <span className="flex shrink-0 items-center gap-1">
-              <Button
-                size="icon"
-                variant="outline"
-                className="size-7"
-                onClick={() => onQuantity(item.dish_id, item.quantity - 1)}
-                aria-label={`One less ${item.name}`}
-              >
-                <Minus className="size-3" aria-hidden />
-              </Button>
-              <span className="w-5 text-center tabular-nums text-xs font-bold">
-                {item.quantity}
-              </span>
-              <Button
-                size="icon"
-                variant="outline"
-                className="size-7"
-                onClick={() => onQuantity(item.dish_id, item.quantity + 1)}
-                aria-label={`One more ${item.name}`}
-              >
-                <Plus className="size-3" aria-hidden />
-              </Button>
-            </span>
-          </li>
-        ))}
-      </ul>
-
-      {/* Itemized rupee receipt */}
-      <dl className="space-y-1.5 border-t border-dashed border-line pt-3 text-sm">
-        {[
-          ['Food', cart.subtotal],
-          ['Delivery', cart.delivery_fee],
-          ['Tax', cart.tax],
-        ].map(([label, amount]) => (
-          <div key={label} className="flex justify-between text-muted">
-            <dt>{label}</dt>
-            <dd className="tabular-nums">{rupee(amount as number)}</dd>
+            <Button
+              size="icon"
+              variant="outline"
+              onClick={onClear}
+              aria-label="Empty the cart"
+              title="Clear bill"
+              className="size-7 shrink-0"
+            >
+              <Trash2 className="size-3.5 text-ink" aria-hidden="true" />
+            </Button>
           </div>
-        ))}
-        <div className="flex justify-between border-t border-line pt-2 text-base font-bold text-ink">
-          <dt>Total</dt>
-          <dd className="tabular-nums text-brand-dark">{rupee(cart.total)}</dd>
-        </div>
-      </dl>
 
-      {cart.eta_minutes !== null && (
-        <div className="space-y-1 rounded-xl bg-cream/70 p-2.5 text-xs text-muted">
-          <p className="flex items-center gap-1.5 font-medium text-ink">
-            <Clock className="size-3.5 text-brass" aria-hidden />
-            About {cart.eta_minutes} minutes · Cash on delivery
-          </p>
-          {cart.delivery_address && (
-            <p className="flex items-start gap-1.5">
-              <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden />
-              <span className="line-clamp-2">{cart.delivery_address}</span>
-            </p>
+          {/* Budget Cap Rule Meter */}
+          {cart.spending_limit !== null && budgetRatio !== null && (
+            <div className="space-y-1 border border-ink/30 bg-thermal/80 p-2 font-mono text-[11px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-ink/80">BUDGET CAP</span>
+                <span
+                  className={cn('font-bold tabular-nums', overBudget ? 'text-nonveg' : 'text-ink')}
+                >
+                  {rupee(cart.total)} / {rupee(cart.spending_limit)}
+                </span>
+              </div>
+              <div className="h-2 w-full border border-ink/35 bg-thermal">
+                <div
+                  style={{ width: `${budgetRatio}%` }}
+                  className={cn(
+                    'h-full transition-all duration-200',
+                    overBudget ? 'bg-nonveg' : budgetRatio > 85 ? 'bg-stamp' : 'bg-veg',
+                  )}
+                />
+              </div>
+            </div>
           )}
+
+          {/* Ruled Bill Column Header */}
+          <div className="flex items-center justify-between border-b border-ink/40 pb-1 font-mono text-[10px] font-bold text-ink/75 uppercase">
+            <span>Item</span>
+            <span>Qty / Amt</span>
+          </div>
+
+          {/* Line Items */}
+          <ul className="divide-y divide-dashed divide-ink/30">
+            {cart.items.map((item) => (
+              <li key={item.dish_id} className="flex items-start gap-2 py-2.5 first:pt-0">
+                <DishPhoto
+                  src={dishImage(item.name)}
+                  dishName={item.name}
+                  alt=""
+                  compact
+                  aspectClass="aspect-square"
+                  className="size-10 shrink-0"
+                />
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-1.5">
+                    <VegMark type={item.veg_type} className="mt-0.5" />
+                    <span className="text-xs leading-tight font-bold text-ink sm:text-[13px]">
+                      {item.name}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 block font-mono text-xs font-bold text-ink tabular-nums">
+                    {rupee(item.line_total)}
+                  </span>
+                  {item.allergens.length > 0 && (
+                    <span className="mt-0.5 block font-mono text-[10px] text-nonveg">
+                      Allergens: {item.allergens.join(', ').replaceAll('_', ' ')}
+                    </span>
+                  )}
+                  {item.blocked_by.map((reason) => (
+                    <span
+                      key={reason.code}
+                      className="mt-1 block border border-nonveg bg-bill-pink px-1.5 py-0.5 font-mono text-[10px] font-bold text-nonveg"
+                    >
+                      {reason.message}
+                    </span>
+                  ))}
+                </div>
+
+                <span className="flex shrink-0 items-center gap-1">
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="size-7"
+                    onClick={() => onQuantity(item.dish_id, item.quantity - 1)}
+                    aria-label={`One less ${item.name}`}
+                  >
+                    <Minus className="size-3" aria-hidden="true" />
+                  </Button>
+                  <span className="w-5 text-center font-mono text-xs font-bold tabular-nums">
+                    {item.quantity}
+                  </span>
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="size-7"
+                    onClick={() => onQuantity(item.dish_id, item.quantity + 1)}
+                    aria-label={`One more ${item.name}`}
+                  >
+                    <Plus className="size-3" aria-hidden="true" />
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          {/* Dot-leader Subtotal, Delivery, Tax, Total */}
+          <div className="space-y-1 border-t border-dashed border-ink/45 pt-2.5">
+            <BillRow label="Food" value={rupee(cart.subtotal)} />
+            <BillRow label="Delivery" value={rupee(cart.delivery_fee)} />
+            <BillRow label="Tax" value={rupee(cart.tax)} />
+            <div className="border-t-2 border-double border-ink pt-2">
+              <BillRow label="TOTAL" value={rupee(cart.total)} bold />
+            </div>
+          </div>
+
+          {cart.eta_minutes !== null && (
+            <div className="space-y-1 border border-bill-yellow-line bg-thermal/65 p-2 font-mono text-[11px] text-ink/85">
+              <p className="flex items-center gap-1.5 font-bold text-ink">
+                <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>~{cart.eta_minutes} min · Cash on delivery</span>
+              </p>
+              {cart.delivery_address && (
+                <p className="flex items-start gap-1.5 text-ink/80">
+                  <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="line-clamp-2">{cart.delivery_address}</span>
+                </p>
+              )}
+            </div>
+          )}
+
+          {cart.problems.map((problem) => (
+            <p
+              key={problem.code}
+              className="border-2 border-nonveg bg-bill-pink p-2 font-mono text-xs font-bold text-nonveg"
+            >
+              {problem.message}
+            </p>
+          ))}
+
+          {alert}
+
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={busy || !cart.can_order}
+            onClick={onCheckout}
+          >
+            Check out with Genie
+          </Button>
         </div>
-      )}
-
-      {cart.problems.map((problem) => (
-        <p
-          key={problem.code}
-          className="rounded-xl border border-nonveg/35 bg-nonveg/8 p-2.5 text-sm font-medium text-nonveg"
-        >
-          {problem.message}
-        </p>
-      ))}
-
-      {alert}
-
-      <Button size="lg" className="w-full" disabled={busy || !cart.can_order} onClick={onCheckout}>
-        <Sparkles className="size-4" aria-hidden />
-        Check out with Genie
-      </Button>
+        <TornEdge position="bottom" tone="yellow" />
+      </div>
     </div>
   );
 }

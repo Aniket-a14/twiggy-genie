@@ -1,49 +1,74 @@
 @import "tailwindcss";
 
-@theme {
-  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
-  --font-sans:
-    "Plus Jakarta Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+@theme inline {
+  --font-display: var(--font-display), "Arial Narrow", Impact, sans-serif;
+  --font-sans: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-mono), "Courier New", ui-monospace, SFMono-Regular, monospace;
+  --font-hand: var(--font-hand), "Comic Sans MS", cursive;
 
-  --color-obsidian: #0f0c0a;
-  --color-obsidian-soft: #1a1512;
-  --color-obsidian-card: #1f1915;
-  --color-obsidian-line: #322820;
+  /* Counter & surface palette */
+  --color-counter: #16382c;
+  --color-counter-deep: #102a21;
+  --color-counter-edge: #0c2119;
+  --color-counter-line: #275343;
 
-  --color-cream: #f6efe4;
-  --color-cream-deep: #ece1cf;
-  --color-card: #fffdf8;
-  --color-ink: #1a1410;
-  --color-muted: #65574c;
-  --color-line: #e2d4c0;
+  /* Paper stocks */
+  --color-thermal: #f4f6f8;
+  --color-thermal-deep: #e6ebf0;
+  --color-bill-yellow: #f7eea8;
+  --color-bill-yellow-line: #d4c36a;
+  --color-bill-pink: #f6d8d6;
+  --color-bill-pink-line: #d49f9b;
+  --color-kraft: #caa87c;
+  --color-kraft-dark: #8c6b43;
+  --color-board: #1d2521;
+  --color-board-text: #f3f0e4;
+  --color-board-rate: #e8bd4a;
 
-  --color-brand: #b93b10;
-  --color-brand-dark: #8f2b09;
-  --color-brand-soft: #fceded;
-  --color-brand-tint: #fae6d8;
+  /* Inks */
+  --color-ink: #121c2b;
+  --color-muted: #4a576a;
+  --color-line: #c2ccd6;
+  --color-stamp: #9e1b42;
+  --color-stamp-dark: #7a1332;
+  --color-stamp-tint: #f8e5ea;
+  --color-ballpoint: #1a4ca6;
+  --color-tape: #e6dab2;
 
-  --color-brass: #a6742a;
-  --color-brass-bright: #e0b263;
-  --color-brass-soft: #f5ead6;
+  /* FSSAI food marks */
+  --color-veg: #136f36;
+  --color-nonveg: #b51b1b;
+  --color-egg: #9a5b06;
 
-  --color-veg: #15803d;
-  --color-nonveg: #b91c1c;
-  --color-egg: #a16207;
+  /* Compatibility aliases for unfinished screens this round */
+  --color-obsidian: #16382c;
+  --color-obsidian-soft: #102a21;
+  --color-obsidian-card: #1d2521;
+  --color-obsidian-line: #275343;
+  --color-cream: #e6ebf0;
+  --color-cream-deep: #d8e0e8;
+  --color-card: #f4f6f8;
+  --color-brand: #9e1b42;
+  --color-brand-dark: #7a1332;
+  --color-brand-soft: #f6d8d6;
+  --color-brand-tint: #f7eea8;
+  --color-brass: #8c6b43;
+  --color-brass-bright: #e8bd4a;
+  --color-brass-soft: #f7eea8;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
-    background: var(--color-cream);
+    background-color: var(--color-counter);
     color: var(--color-ink);
+    overflow-x: clip;
   }
 
   body {
-    background: var(--color-cream);
+    background-color: var(--color-counter);
     color: var(--color-ink);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     overflow-x: clip;
   }
 
@@ -59,60 +84,99 @@
   .font-mono {
     font-family: var(--font-mono);
   }
+
+  .font-hand {
+    font-family: var(--font-hand);
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-.surface-obsidian {
-  background:
-    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(185, 59, 16, 0.2), transparent 62%),
-    radial-gradient(ellipse 55% 45% at 85% 35%, rgba(224, 178, 99, 0.14), transparent 65%),
-    var(--color-obsidian);
-  color: #f6efe4;
-}
-
+/* Bottle-green laminate counter with fine matte speckle (flat colour + SVG speckle, no gradients) */
+.counter-surface,
+.surface-obsidian,
 .surface-parchment {
-  background:
-    radial-gradient(circle at 12% 8%, rgba(224, 178, 99, 0.12), transparent 42%),
-    radial-gradient(circle at 88% 92%, rgba(185, 59, 16, 0.06), transparent 45%), var(--color-cream);
+  background-color: var(--color-counter);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='%23ffffff' fill-opacity='0.045'%3E%3Ccircle cx='12' cy='18' r='0.9'/%3E%3Ccircle cx='44' cy='9' r='0.7'/%3E%3Ccircle cx='78' cy='24' r='0.8'/%3E%3Ccircle cx='28' cy='52' r='0.8'/%3E%3Ccircle cx='66' cy='46' r='0.7'/%3E%3Ccircle cx='88' cy='76' r='0.9'/%3E%3Ccircle cx='16' cy='82' r='0.7'/%3E%3Ccircle cx='52' cy='86' r='0.8'/%3E%3C/g%3E%3Cg fill='%23081610' fill-opacity='0.14'%3E%3Ccircle cx='22' cy='31' r='0.9'/%3E%3Ccircle cx='58' cy='22' r='0.8'/%3E%3Ccircle cx='84' cy='54' r='0.7'/%3E%3Ccircle cx='38' cy='72' r='0.9'/%3E%3Ccircle cx='71' cy='89' r='0.8'/%3E%3Ccircle cx='7' cy='62' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat;
 }
 
-.brass-hairline {
-  border-color: color-mix(in srgb, var(--color-brass) 28%, transparent);
+/* Subtle paper grain for kraft and thermal slips (no gradients) */
+.kraft-paper {
+  background-color: var(--color-kraft);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='%23543b1e' fill-opacity='0.08'%3E%3Crect x='6' y='11' width='4' height='1'/%3E%3Crect x='34' y='23' width='5' height='1'/%3E%3Crect x='18' y='47' width='3' height='1'/%3E%3Crect x='50' y='55' width='4' height='1'/%3E%3Ccircle cx='48' cy='14' r='0.8'/%3E%3Ccircle cx='12' cy='36' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
 }
 
-.dot-lattice {
-  background-image: radial-gradient(rgba(224, 178, 99, 0.14) 1px, transparent 1px);
-  background-size: 24px 24px;
+/* Ruled order pad with pale blue horizontal rules + subtle red-pink left margin rule */
+.pad-ruled {
+  background-color: var(--color-thermal);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='32' viewBox='0 0 4 32'%3E%3Cline x1='0' y1='31.5' x2='4' y2='31.5' stroke='%23c4d1de' stroke-width='1' stroke-opacity='0.6'/%3E%3C/svg%3E");
+  background-repeat: repeat;
 }
 
-.dot-lattice-light {
-  background-image: radial-gradient(rgba(166, 116, 42, 0.14) 1px, transparent 1px);
-  background-size: 22px 22px;
+/* Short, hard paper-on-laminate shadows */
+.shadow-slip {
+  box-shadow: 2px 3px 0px rgba(8, 22, 17, 0.44);
+}
+
+.shadow-slip-lg {
+  box-shadow: 4px 5px 0px rgba(8, 22, 17, 0.5);
+}
+
+.shadow-slip-sm {
+  box-shadow: 1px 2px 0px rgba(8, 22, 17, 0.36);
+}
+
+/* Patchy rubber-stamp ink feel */
+.stamp-ink {
+  position: relative;
+  border-style: solid;
+  border-width: 2px;
+  box-shadow: inset 0 0 0 1px currentColor;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='24' viewBox='0 0 40 24'%3E%3Cg fill='%23f4f6f8' fill-opacity='0.22'%3E%3Ccircle cx='5' cy='4' r='1'/%3E%3Ccircle cx='19' cy='11' r='0.9'/%3E%3Ccircle cx='33' cy='7' r='1.1'/%3E%3Ccircle cx='12' cy='19' r='0.8'/%3E%3Ccircle cx='28' cy='18' r='1'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--color-board-rate);
   outline-offset: 2px;
 }
 
-@keyframes marquee-scroll {
+/* Thermal paper print-out animation */
+@keyframes slip-feed {
   0% {
-    transform: translateX(0);
+    opacity: 0;
+    transform: translateY(-6px);
   }
   100% {
-    transform: translateX(-50%);
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-.animate-marquee {
-  animation: marquee-scroll 34s linear infinite;
+.animate-slip-feed {
+  animation: slip-feed 180ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
-.animate-marquee:hover {
-  animation-play-state: paused;
+/* Rubber stamp landing animation */
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: scale(1.45) rotate(-9deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.96) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-4.5deg);
+  }
+}
+
+.animate-stamp-slam {
+  animation: stamp-slam 200ms cubic-bezier(0.18, 0.95, 0.32, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -120,7 +184,8 @@
     scroll-behavior: auto;
   }
 
-  .animate-marquee {
+  .animate-slip-feed,
+  .animate-stamp-slam {
     animation: none;
   }
 
