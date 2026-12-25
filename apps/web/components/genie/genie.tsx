@@ -156,14 +156,14 @@ export function Genie({
             <p className="mt-0.5 font-mono text-[10px] text-board-text/70">Past slips · 30d</p>
           </div>
         </div>
-        <Link
+        {/* A full load on purpose: the router would keep a chat that was started on this page. */}
+        <a
           href="/"
-          onClick={() => setHistoryOpen(false)}
           className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-board-rate bg-bill-yellow px-2 font-mono text-[11px] font-bold text-ink hover:bg-[#efe28c]"
         >
           <Plus className="size-3" aria-hidden="true" />
           New
-        </Link>
+        </a>
       </div>
 
       <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-0.5">
@@ -551,14 +551,15 @@ export function Genie({
               onSubmit={submit}
               className="flex items-center gap-2 border-t-2 border-ink bg-thermal-deep px-2.5 py-2.5 sm:px-4"
             >
-              <Link
+              {/* A full load, as for "New" above. */}
+              <a
                 href="/"
                 aria-label="New chat"
                 title="Start a new slip"
                 className="inline-flex size-10 shrink-0 items-center justify-center rounded-[2px] border border-ink/40 bg-thermal text-ink shadow-slip-sm hover:bg-bill-yellow"
               >
                 <Plus className="size-4" aria-hidden="true" />
-              </Link>
+              </a>
               <Input
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}

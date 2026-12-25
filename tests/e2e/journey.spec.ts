@@ -45,6 +45,12 @@ test('sign up, fill the cart, confirm with Genie and see the order', async ({ pa
   await expect(page.getByText(/your order is placed/)).toBeVisible();
   await expect(page.getByText('place_order', { exact: true })).toBeVisible();
 
+  // "New" must leave a chat that was started on this page, not only one opened from history.
+  await expect(page).toHaveURL(/\?c=/);
+  await page.getByRole('link', { name: 'New chat' }).click();
+  await expect(page.getByRole('heading', { name: 'Bolo, kya khaoge?' })).toBeVisible();
+  await expect(page.getByText(/your order is placed/)).toHaveCount(0);
+
   await page.getByRole('link', { name: 'Orders', exact: true }).click();
   // Wait for the page itself: the same amount is shown several times in the chat.
   await expect(page.getByRole('heading', { name: 'Your orders' })).toBeVisible();
