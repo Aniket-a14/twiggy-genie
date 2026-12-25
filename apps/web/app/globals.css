@@ -1,22 +1,96 @@
 @import "tailwindcss";
 
 @theme {
-  --color-cream: #fdf8f1;
-  --color-card: #ffffff;
-  --color-ink: #2a1f1a;
-  --color-muted: #7a6a5f;
-  --color-line: #eee3d6;
-  --color-brand: #c2410c;
-  --color-brand-dark: #9a3412;
-  --color-brand-soft: #fff1e6;
+  --font-display: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --font-sans:
+    "Plus Jakarta Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-obsidian: #0f0c0a;
+  --color-obsidian-soft: #1a1512;
+  --color-obsidian-card: #1f1915;
+  --color-obsidian-line: #322820;
+
+  --color-cream: #f6efe4;
+  --color-cream-deep: #ece1cf;
+  --color-card: #fffdf8;
+  --color-ink: #1a1410;
+  --color-muted: #65574c;
+  --color-line: #e2d4c0;
+
+  --color-brand: #b93b10;
+  --color-brand-dark: #8f2b09;
+  --color-brand-soft: #fceded;
+  --color-brand-tint: #fae6d8;
+
+  --color-brass: #a6742a;
+  --color-brass-bright: #e0b263;
+  --color-brass-soft: #f5ead6;
+
   --color-veg: #15803d;
   --color-nonveg: #b91c1c;
   --color-egg: #a16207;
 }
 
-body {
-  background: var(--color-cream);
-  color: var(--color-ink);
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background: var(--color-cream);
+    color: var(--color-ink);
+  }
+
+  body {
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.surface-obsidian {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(185, 59, 16, 0.2), transparent 62%),
+    radial-gradient(ellipse 55% 45% at 85% 35%, rgba(224, 178, 99, 0.14), transparent 65%),
+    var(--color-obsidian);
+  color: #f6efe4;
+}
+
+.surface-parchment {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(224, 178, 99, 0.12), transparent 42%),
+    radial-gradient(circle at 88% 92%, rgba(185, 59, 16, 0.06), transparent 45%), var(--color-cream);
+}
+
+.brass-hairline {
+  border-color: color-mix(in srgb, var(--color-brass) 28%, transparent);
+}
+
+.dot-lattice {
+  background-image: radial-gradient(rgba(224, 178, 99, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.dot-lattice-light {
+  background-image: radial-gradient(rgba(166, 116, 42, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 :focus-visible {
@@ -24,7 +98,32 @@ body {
   outline-offset: 2px;
 }
 
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee-scroll 34s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-marquee {
+    animation: none;
+  }
+
   * {
     /* biome-ignore lint/complexity/noImportantStyles: must win over every animation. */
     animation-duration: 0.01ms !important;
