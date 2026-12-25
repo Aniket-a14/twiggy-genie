@@ -1,10 +1,11 @@
-/** The configured model, with an optional second provider for when the first one fails. */
+/** The configured model, with up to two more to fall back on, in order, when it fails. */
 import { createGoogle } from '@ai-sdk/google';
 import { createGroq } from '@ai-sdk/groq';
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { wrapLanguageModel } from 'ai';
 
-export const PROVIDERS = ['google', 'groq', 'openrouter'] as const;
+export const PROVIDERS = ['google', 'groq', 'openrouter', 'cloudflare'] as const;
 export type Provider = (typeof PROVIDERS)[number];
 
 export interface ModelConfig {
@@ -12,9 +13,13 @@ export interface ModelConfig {
   LLM_MODEL?: string | undefined;
   LLM_FALLBACK_PROVIDER?: Provider | undefined;
   LLM_FALLBACK_MODEL?: string | undefined;
+  LLM_BACKUP_PROVIDER?: Provider | undefined;
+  LLM_BACKUP_MODEL?: string | undefined;
   GOOGLE_GENERATIVE_AI_API_KEY?: string | undefined;
   GROQ_API_KEY?: string | undefined;
   OPENROUTER_API_KEY?: string | undefined;
+  CLOUDFLARE_ACCOUNT_ID?: string | undefined;
+  CLOUDFLARE_API_TOKEN?: string | undefined;
 }
 
 export type Model = Extract<
@@ -31,6 +36,16 @@ function build(config: ModelConfig, provider?: Provider, modelId?: string): Mode
   if (provider === 'groq') {
     const apiKey = config.GROQ_API_KEY;
     return apiKey ? createGroq({ apiKey })(modelId) : undefined;
+  }
+  if (provider === 'cloudflare') {
+    const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: apiKey } = config;
+    if (!account || !apiKey) return undefined;
+    return createOpenAICompatible({
+      name: 'cloudflare',
+      baseURL: `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`,
+      apiKey,
+      includeUsage: true,
+    })(modelId);
   }
   const apiKey = config.OPENROUTER_API_KEY;
   return apiKey ? createOpenRouter({ apiKey })(modelId) : undefined;
@@ -109,8 +124,13 @@ export function configuredModel(
   config: ModelConfig,
   onFallback: (error: unknown) => void,
 ): Model | undefined {
-  const primary = build(config, config.LLM_PROVIDER, config.LLM_MODEL);
-  const fallback = build(config, config.LLM_FALLBACK_PROVIDER, config.LLM_FALLBACK_MODEL);
-  if (primary && fallback) return withFallback(primary, fallback, onFallback);
-  return primary ?? fallback;
+  const chain = [
+    build(config, config.LLM_PROVIDER, config.LLM_MODEL),
+    build(config, config.LLM_FALLBACK_PROVIDER, config.LLM_FALLBACK_MODEL),
+    build(config, config.LLM_BACKUP_PROVIDER, config.LLM_BACKUP_MODEL),
+  ].filter((model) => model !== undefined);
+  return chain.reduceRight<Model | undefined>(
+    (next, model) => (next ? withFallback(model, next, onFallback) : model),
+    undefined,
+  );
 }

@@ -16,9 +16,13 @@ const config = loadConfig({
   LLM_MODEL: optional(z.string()),
   LLM_FALLBACK_PROVIDER: optional(z.enum(PROVIDERS)),
   LLM_FALLBACK_MODEL: optional(z.string()),
+  LLM_BACKUP_PROVIDER: optional(z.enum(PROVIDERS)),
+  LLM_BACKUP_MODEL: optional(z.string()),
   GOOGLE_GENERATIVE_AI_API_KEY: optional(z.string()),
   GROQ_API_KEY: optional(z.string()),
   OPENROUTER_API_KEY: optional(z.string()),
+  CLOUDFLARE_ACCOUNT_ID: optional(z.string()),
+  CLOUDFLARE_API_TOKEN: optional(z.string()),
 });
 
 await start(await buildAgent(config), config.PORT);

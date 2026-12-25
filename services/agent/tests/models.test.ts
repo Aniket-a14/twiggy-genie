@@ -1,6 +1,6 @@
 import { MockLanguageModelV4 } from 'ai/test';
-import { describe, expect, it } from 'vitest';
-import { type Model, withFallback } from '../src/infrastructure/models.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { configuredModel, type Model, withFallback } from '../src/infrastructure/models.ts';
 
 type Part =
   Awaited<ReturnType<Model['doStream']>>['stream'] extends ReadableStream<infer P> ? P : never;
@@ -50,5 +50,61 @@ describe('the second model', () => {
 
   it('does not take over half way through an answer', async () => {
     expect((await answer(streaming([text('half'), failure]))).fallbacks).toBe(0);
+  });
+});
+
+/** What an OpenAI-compatible endpoint streams for a one-word answer. */
+const events = `data: ${JSON.stringify({
+  id: 'c1',
+  model: '@cf/openai/gpt-oss-120b',
+  choices: [{ index: 0, delta: { content: 'hello' }, finish_reason: 'stop' }],
+})}\n\ndata: [DONE]\n\n`;
+
+describe('the configured chain', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('tries all three models in order and ends at Cloudflare', async () => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const url = new URL(input);
+      asked.push(url.host);
+      if (url.host !== 'api.cloudflare.com') return new Response('{}', { status: 429 });
+      asked.push(url.pathname);
+      return new Response(events, { headers: { 'content-type': 'text/event-stream' } });
+    });
+    const failures: unknown[] = [];
+    const model = configuredModel(
+      {
+        LLM_PROVIDER: 'google',
+        LLM_MODEL: 'first',
+        GOOGLE_GENERATIVE_AI_API_KEY: 'test',
+        LLM_FALLBACK_PROVIDER: 'groq',
+        LLM_FALLBACK_MODEL: 'second',
+        GROQ_API_KEY: 'test',
+        LLM_BACKUP_PROVIDER: 'cloudflare',
+        LLM_BACKUP_MODEL: '@cf/openai/gpt-oss-120b',
+        CLOUDFLARE_ACCOUNT_ID: 'account',
+        CLOUDFLARE_API_TOKEN: 'test',
+      },
+      (error) => failures.push(error),
+    );
+    if (!model) throw new Error('no model');
+    const { stream } = await model.doStream({ prompt: [] });
+    let said = '';
+    for await (const part of stream) if (part.type === 'text-delta') said += part.delta;
+
+    expect(said).toBe('hello');
+    expect(failures).toHaveLength(2);
+    expect(asked).toEqual([
+      'generativelanguage.googleapis.com',
+      'api.groq.com',
+      'api.cloudflare.com',
+      '/client/v4/accounts/account/ai/v1/chat/completions',
+    ]);
+  });
+
+  it('leaves out a model whose credentials are missing', () => {
+    const config = { LLM_PROVIDER: 'cloudflare' as const, LLM_MODEL: 'any' };
+    expect(configuredModel(config, () => undefined)).toBeUndefined();
   });
 });

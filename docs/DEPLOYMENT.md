@@ -27,7 +27,9 @@ server's public address. SSH is limited to the owner's IP address.
    repository, then set these values in that `.env`:
    - `SITE_ADDRESS`: the public host name, for example `203-0-113-7.sslip.io`
    - `OPENING_HOURS_CLOCK=19:30`
-   - the model provider, model names and keys
+   - the model provider, model names and keys. An optional third model on Cloudflare needs
+     `LLM_BACKUP_PROVIDER=cloudflare`, `LLM_BACKUP_MODEL=@cf/openai/gpt-oss-120b`,
+     `CLOUDFLARE_ACCOUNT_ID` and a `CLOUDFLARE_API_TOKEN` with Workers AI permission
 4. Copy that file to `/opt/twiggy/.env` with mode 600. It is never committed.
 5. Deploy: `scripts/deploy/deploy.sh ubuntu@<address> <ssh key>`.
 6. Check `https://<host>/health`, request a token from `/api/eval/token`, and connect an MCP client
