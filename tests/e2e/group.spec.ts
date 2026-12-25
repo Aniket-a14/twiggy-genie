@@ -42,6 +42,23 @@ test('the link stays when the first look for one answers late', async ({ page })
   await expect(page.getByLabel('Shared order link')).toBeVisible();
 });
 
+test('the invitation is on the sign-up link before any script has run', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    ...(baseURL ? { baseURL } : {}),
+    javaScriptEnabled: false,
+  });
+  const page = await context.newPage();
+  await page.goto('/login?next=/join/abc');
+  await expect(page.getByRole('link', { name: 'Create an account' })).toHaveAttribute(
+    'href',
+    '/signup?next=/join/abc',
+  );
+  await context.close();
+});
+
 test('a friend adds to a shared order from the link and the host sees it', async ({
   page,
   browser,
