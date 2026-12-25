@@ -139,3 +139,15 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Sydney has a default VPC with public subnets; dry-run launches of m7i-flex.large, c7i-flex.large and t4g.small passed.
 - On-demand Linux, USD per hour: t4g.small 0.0212, c7i-flex.large 0.11072, m7i-flex.large 0.1197.
 - An existing Lightsail server (2 GB, running), is unrelated and must not be touched. It may draw on the same credits.
+
+## ARCH-009 Server size and region
+- Status: Approved (2026-12-25).
+- Context: about 11 containers; credits of about 199.99 USD; only Sydney is allowed by policy.
+- Alternatives: t4g.small, c7i-flex.large, m7i-flex.large.
+- Selected: one m7i-flex.large in ap-southeast-2, created on Saturday 2026-12-26 for the first deployment.
+- Reason: owner accepted the recommendation. Trade-offs and risks: roughly 94 USD a month from credits; must be stopped after judging.
+
+## ARCH-010 System design
+- Status: Approved (2026-12-25).
+- Context: docs/SYSTEM_DESIGN.md, including the items marked (new).
+- Selected: the design as written. A detailed implementation plan follows before any code.

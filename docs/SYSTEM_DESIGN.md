@@ -1,6 +1,6 @@
 # System Design
 
-Status: **Awaiting approval.** Items marked (new) were not covered by the interview.
+Status: **Approved 2026-12-25.** Items marked (new) were introduced here and approved with the design.
 
 ## 1. Processes
 | Service | Owns | Notes |
@@ -69,6 +69,6 @@ AI SDK with the MCP tools; Gemini first, Groq or OpenRouter on failure. Step lim
 | Sun 27 | web, adversarial tests, evals, docs, final deployment |
 
 ## 10. Risks
-- About 11 containers need more than a micro VM. Host region is ap-southeast-2; instance size is not yet chosen.
+- About 11 containers need more than a micro VM. Host region is ap-southeast-2; m7i-flex.large (8 GB) is approved.
 - Free LLM limits may slow or block the 40-intent run.
 - The full service split is tight for this schedule. Cut order if late: UI polish, extra contract tests, all bonuses.
