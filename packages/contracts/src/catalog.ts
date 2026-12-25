@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { errorCodeSchema } from './errors.ts';
 import { profileSchema } from './identity.ts';
 import { rupees } from './money.ts';
-import { allergenSchema, citySchema, vegTypeSchema } from './vocabulary.ts';
+import { allergenSchema, citySchema, dietSchema, vegTypeSchema } from './vocabulary.ts';
 
 export const restaurantIdSchema = z.string().regex(/^R\d{3,6}$/, 'Expected an id such as R001');
 export const dishIdSchema = z.string().regex(/^D\d{4,7}$/, 'Expected an id such as D0001');
@@ -106,9 +106,21 @@ export const blockReasonSchema = z.object({ code: errorCodeSchema, message: z.st
 export type BlockReason = z.infer<typeof blockReasonSchema>;
 
 /** A quote is the single authoritative answer on safety, availability, price and ETA. */
+/** The rules one person's dish must pass, when it is not the account holder who will eat it. */
+export const eaterRulesSchema = z.object({
+  diet: dietSchema,
+  allergens: z.array(allergenSchema),
+  unverifiable: z.array(z.string()),
+});
 export const quoteRequestSchema = z.object({
   items: z
-    .array(z.object({ dish_id: dishIdSchema, quantity: quantitySchema }))
+    .array(
+      z.object({
+        dish_id: dishIdSchema,
+        quantity: quantitySchema,
+        rules: eaterRulesSchema.optional(),
+      }),
+    )
     .min(1)
     .max(30),
 });

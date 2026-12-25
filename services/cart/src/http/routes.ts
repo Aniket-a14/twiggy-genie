@@ -5,10 +5,17 @@ import {
   cartReleaseRequestSchema,
   cartSchema,
   cartSnapshotSchema,
+  dishIdSchema,
+  groupCodeSchema,
+  groupItemRequestSchema,
+  groupLinkSchema,
+  groupViewSchema,
 } from '@twiggy/contracts';
 import { bearerFrom, currentUser, requireService, type Server } from '@twiggy/service-kit';
 import type { FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import type { Carts } from '../application/carts.ts';
+import type { Groups } from '../application/groups.ts';
 import type { CartStore } from '../infrastructure/store.ts';
 
 const contextOf = (request: FastifyRequest) => ({
@@ -16,7 +23,7 @@ const contextOf = (request: FastifyRequest) => ({
   requestId: request.id,
 });
 
-export function registerRoutes(app: Server, carts: Carts, store: CartStore) {
+export function registerRoutes(app: Server, carts: Carts, groups: Groups, store: CartStore) {
   const security = [{ bearer: [] }];
   const response = { 200: cartSchema };
 
@@ -32,6 +39,51 @@ export function registerRoutes(app: Server, carts: Carts, store: CartStore) {
 
   app.delete('/v1/cart', { schema: { security, response } }, async (request) =>
     carts.clear(currentUser(request), contextOf(request)),
+  );
+
+  const linkResponse = { 200: groupLinkSchema };
+  const byCode = z.object({ code: groupCodeSchema });
+
+  app.get('/v1/cart/group', { schema: { security, response: linkResponse } }, async (request) =>
+    groups.current(currentUser(request)),
+  );
+
+  app.post('/v1/cart/group', { schema: { security, response: linkResponse } }, async (request) =>
+    groups.share(currentUser(request), contextOf(request)),
+  );
+
+  app.delete('/v1/cart/group', { schema: { security, response: linkResponse } }, async (request) =>
+    groups.stop(currentUser(request)),
+  );
+
+  app.get(
+    '/v1/cart/group/:code',
+    { schema: { security, params: byCode, response: { 200: groupViewSchema } } },
+    async (request) => groups.view(currentUser(request), request.params.code, contextOf(request)),
+  );
+
+  app.post(
+    '/v1/cart/group/:code/items',
+    {
+      schema: {
+        security,
+        params: byCode,
+        body: groupItemRequestSchema,
+        response: { 200: groupViewSchema },
+      },
+    },
+    async (request) =>
+      groups.setItem(currentUser(request), request.params.code, request.body, contextOf(request)),
+  );
+
+  app.delete(
+    '/v1/cart/group-items/:friendId/:dishId',
+    { schema: { security, params: z.object({ friendId: z.uuid(), dishId: dishIdSchema }) } },
+    async (request, reply) => {
+      const { friendId, dishId } = request.params;
+      await groups.removeFriendLine(currentUser(request), friendId, dishId);
+      return reply.status(204).send();
+    },
   );
 
   app.get(

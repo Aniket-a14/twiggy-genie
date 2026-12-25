@@ -182,7 +182,7 @@ function createTurn(context: TurnContext, allergies: SaidAllergies, facts: Reply
     const id = String(args.dish_id);
     const before = args.quantity === 0 ? await toolbox.call('view_cart', {}) : undefined;
     const held = before?.ok
-      ? (before.data as Cart).items.find((item) => item.dish_id === id)
+      ? (before.data as Cart).items.find((item) => item.dish_id === id && !item.added_by)
       : undefined;
     const checked = await addChecked(args);
     if (checked.outcome?.ok) {
@@ -196,8 +196,11 @@ function createTurn(context: TurnContext, allergies: SaidAllergies, facts: Reply
     removed.size > 0 ? say.removedFromCart([...removed.values()]) : '';
 
   /** The first dish holding something the user told Genie to avoid. */
-  function forbidden(items: Pick<Cart['items'][number], 'dish_id' | 'name' | 'allergens'>[]) {
-    for (const item of items) {
+  function forbidden(
+    items: Pick<Cart['items'][number], 'dish_id' | 'name' | 'allergens' | 'added_by'>[],
+  ) {
+    // What the user said about themselves does not apply to a friend's dish.
+    for (const item of items.filter((item) => !item.added_by)) {
       const found = item.allergens.filter((allergen) => allergies.known.includes(allergen));
       if (found.length > 0) return { item, found };
     }
@@ -214,7 +217,7 @@ function createTurn(context: TurnContext, allergies: SaidAllergies, facts: Reply
     const outcome = await run('add_to_cart', args);
     if (!outcome.ok || args.quantity === 0) return { outcome };
     const added = (outcome.data as Cart).items.find(
-      (item) => item.dish_id === args.dish_id && forbidden([item]),
+      (item) => !item.added_by && item.dish_id === args.dish_id && forbidden([item]),
     );
     const clash = added && forbidden([added]);
     if (!clash) return { outcome };

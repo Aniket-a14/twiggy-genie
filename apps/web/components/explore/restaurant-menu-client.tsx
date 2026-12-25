@@ -129,7 +129,8 @@ export function RestaurantMenuClient({ restaurantId }: { restaurantId: string })
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [cartOpen]);
 
-  const cartItemOf = (dishId: string) => cart?.items.find((item) => item.dish_id === dishId);
+  const cartItemOf = (dishId: string) =>
+    cart?.items.find((item) => item.dish_id === dishId && !item.added_by);
 
   const filteredDishes = (menu?.dishes ?? []).filter((dish) => {
     if (search.trim() && !dish.name.toLowerCase().includes(search.trim().toLowerCase())) {

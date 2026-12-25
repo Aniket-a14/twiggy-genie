@@ -15,8 +15,10 @@ import {
 } from '../infrastructure/store.ts';
 import { budgetReason, cartView, emptyCart, overBudget, spendingLimit } from './view.ts';
 
-const MAX_QUANTITY = 50;
-const WRITE_ATTEMPTS = 3;
+export const MAX_QUANTITY = 50;
+/** The most lines a quote accepts. */
+export const MAX_LINES = 30;
+export const WRITE_ATTEMPTS = 3;
 
 export interface Dependencies {
   store: CartStore;
@@ -24,15 +26,23 @@ export interface Dependencies {
   identity: ServiceClient;
 }
 
+export const quoteOf = (catalog: ServiceClient) => (lines: CartLine[], context: CallContext) =>
+  catalog('/v1/internal/quote', {
+    ...context,
+    method: 'POST',
+    body: {
+      items: lines.map(({ dish_id, quantity, eater }) => ({
+        dish_id,
+        quantity,
+        ...(eater && { rules: eater.rules }),
+      })),
+    },
+    response: quoteResponseSchema,
+    idempotent: true,
+  });
+
 export function createCarts({ store, catalog, identity }: Dependencies) {
-  const quote = (lines: CartLine[], context: CallContext) =>
-    catalog('/v1/internal/quote', {
-      ...context,
-      method: 'POST',
-      body: { items: lines },
-      response: quoteResponseSchema,
-      idempotent: true,
-    });
+  const quote = quoteOf(catalog);
 
   async function view(userId: string, context: CallContext): Promise<CartSnapshot> {
     const stored = await store.load(userId);
@@ -46,7 +56,9 @@ export function createCarts({ store, catalog, identity }: Dependencies) {
   /** The cart as it would be after the request, after every rule has passed. */
   async function plan(stored: StoredCart, request: AddToCartRequest, context: CallContext) {
     const kept = request.replace_cart ? [] : stored.lines;
-    const current = kept.find((line) => line.dish_id === request.dish_id)?.quantity ?? 0;
+    // Only the owner's own lines are changed here; a friend may have added the same dish.
+    const own = (line: CartLine) => !line.eater && line.dish_id === request.dish_id;
+    const current = kept.find(own)?.quantity ?? 0;
     const quantity = request.mode === 'set' ? request.quantity : current + request.quantity;
     if (request.mode === 'add' && request.quantity === 0) {
       throw new AppError('VALIDATION_FAILED', 'To remove a dish use mode "set" with quantity 0');
@@ -60,10 +72,13 @@ export function createCarts({ store, catalog, identity }: Dependencies) {
     const line = { dish_id: request.dish_id, quantity };
     const lines =
       quantity === 0
-        ? kept.filter((item) => item.dish_id !== request.dish_id)
+        ? kept.filter((item) => !own(item))
         : current === 0
           ? [...kept, line]
-          : kept.map((item) => (item.dish_id === request.dish_id ? line : item));
+          : kept.map((item) => (own(item) ? line : item));
+    if (lines.length > MAX_LINES) {
+      throw new AppError('VALIDATION_FAILED', `A cart holds at most ${MAX_LINES} different lines`);
+    }
 
     if (lines.length === 0) {
       const nothing = {
@@ -95,7 +110,7 @@ export function createCarts({ store, catalog, identity }: Dependencies) {
     let approvedLimitPaise = request.replace_cart ? null : stored.approvedLimitPaise;
     // Taking things out is always allowed; only putting more in has to pass the rules.
     if (quantity > current) {
-      const added = priced.items.find((item) => item.dish.id === request.dish_id);
+      const added = priced.items[lines.indexOf(line)];
       const blocked = added?.blocked_by[0] ?? priced.blocked_by[0];
       if (blocked) throw new AppError(blocked.code, blocked.message);
 
@@ -127,7 +142,10 @@ export function createCarts({ store, catalog, identity }: Dependencies) {
           throw new AppError('CART_LOCKED', 'This cart is being ordered right now');
         }
         const change = await plan(stored, request, context);
-        if (await store.save(userId, stored.version, change)) return view(userId, context);
+        if (await store.save(userId, stored.version, change)) {
+          if (request.replace_cart) await store.removeLink(userId);
+          return view(userId, context);
+        }
       }
       throw new AppError('CART_CHANGED', 'The cart is changing too quickly. Try again');
     },
@@ -142,6 +160,7 @@ export function createCarts({ store, catalog, identity }: Dependencies) {
         lines: [],
       });
       if (!cleared) throw new AppError('CART_LOCKED', 'This cart is being changed or ordered');
+      await store.removeLink(userId);
       return view(userId, context);
     },
   };

@@ -11,6 +11,8 @@ interface Basket {
 
 const describe = (order: Order): string => {
   const items = order.items
+    // What friends added to a shared order is not this user's taste.
+    .filter((item) => !item.added_by)
     .map((item) => `${item.quantity} × ${item.name} [${item.dish_id}]`)
     .sort()
     .join(', ');
@@ -21,7 +23,7 @@ const describe = (order: Order): string => {
 export function usualOrders(orders: readonly Order[]): string {
   const baskets = new Map<string, Basket>();
   for (const order of orders) {
-    if (order.status === 'CANCELLED') continue;
+    if (order.status === 'CANCELLED' || order.items.every((item) => item.added_by)) continue;
     const text = describe(order);
     const seen = baskets.get(text);
     baskets.set(text, {

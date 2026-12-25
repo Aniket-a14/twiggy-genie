@@ -1,6 +1,7 @@
+import type { Eater } from '@twiggy/contracts';
 import { AppError, type Database } from '@twiggy/service-kit';
 import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
-import { integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 const carts = pgTable('carts', {
   userId: uuid('user_id').primaryKey(),
@@ -19,11 +20,24 @@ const cartItems = pgTable('cart_items', {
   dishId: text('dish_id').notNull(),
   quantity: integer('quantity').notNull(),
   position: integer('position').notNull(),
+  eater: jsonb('eater').$type<Eater>(),
 });
+
+const groupLinks = pgTable('group_links', {
+  ownerId: uuid('owner_id').primaryKey(),
+  code: text('code').notNull(),
+  restaurantId: text('restaurant_id').notNull(),
+  hostName: text('host_name').notNull(),
+  limitPaise: integer('limit_paise'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+export type GroupLink = typeof groupLinks.$inferSelect;
 
 export interface CartLine {
   dish_id: string;
   quantity: number;
+  /** A friend in a shared order. Absent for the cart owner's own dishes. */
+  eater?: Eater | undefined;
 }
 
 export interface StoredCart {
@@ -53,13 +67,18 @@ export function createCartStore(database: Database) {
 
   async function load(userId: string): Promise<StoredCart> {
     const [cart] = await database.select().from(carts).where(eq(carts.userId, userId));
-    const lines = cart
+    const rows = cart
       ? await database
-          .select({ dish_id: cartItems.dishId, quantity: cartItems.quantity })
+          .select()
           .from(cartItems)
           .where(eq(cartItems.userId, userId))
           .orderBy(asc(cartItems.position))
       : [];
+    const lines = rows.map((row) => ({
+      dish_id: row.dishId,
+      quantity: row.quantity,
+      ...(row.eater && { eater: row.eater }),
+    }));
     return {
       version: cart?.version ?? 0,
       restaurantId: cart?.restaurantId ?? null,
@@ -99,6 +118,7 @@ export function createCartStore(database: Database) {
             dishId: line.dish_id,
             quantity: line.quantity,
             position,
+            eater: line.eater ?? null,
           })),
         );
       }
@@ -109,6 +129,30 @@ export function createCartStore(database: Database) {
   return {
     load,
     save,
+
+    async linkByCode(code: string): Promise<GroupLink | undefined> {
+      const [link] = await database.select().from(groupLinks).where(eq(groupLinks.code, code));
+      return link;
+    },
+
+    async linkOf(ownerId: string): Promise<GroupLink | undefined> {
+      const [link] = await database
+        .select()
+        .from(groupLinks)
+        .where(eq(groupLinks.ownerId, ownerId));
+      return link;
+    },
+
+    async putLink(link: GroupLink): Promise<void> {
+      await database
+        .insert(groupLinks)
+        .values(link)
+        .onConflictDoUpdate({ target: groupLinks.ownerId, set: link });
+    },
+
+    async removeLink(ownerId: string): Promise<void> {
+      await database.delete(groupLinks).where(eq(groupLinks.ownerId, ownerId));
+    },
 
     async lock(userId: string, version: number, lockId: string): Promise<void> {
       const locked = await database
@@ -154,7 +198,9 @@ export function createCartStore(database: Database) {
           })
           .where(and(eq(carts.userId, userId), eq(carts.version, version)))
           .returning({ version: carts.version });
-        if (cleared.length > 0) await tx.delete(cartItems).where(eq(cartItems.userId, userId));
+        if (cleared.length === 0) return;
+        await tx.delete(cartItems).where(eq(cartItems.userId, userId));
+        await tx.delete(groupLinks).where(eq(groupLinks.ownerId, userId));
       });
     },
   };
