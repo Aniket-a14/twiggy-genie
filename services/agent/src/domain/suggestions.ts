@@ -23,12 +23,19 @@ export function mealTime(hour: number): Meal {
   return 'late night';
 }
 
+// Longer than what is offered: not every city and diet has every dish.
 const FOR_MEAL: Record<Meal, { why: string; dishes: string[] }> = {
-  breakfast: { why: 'for breakfast', dishes: ['Dosa', 'Idli', 'Upma', 'Paratha'] },
-  lunch: { why: 'for lunch', dishes: ['Thali', 'Biryani', 'Khichdi', 'Lemon Rice'] },
-  snack: { why: 'for an evening snack', dishes: ['Vada Pav', 'Pav Bhaji', 'Chaat', 'Pani Puri'] },
-  dinner: { why: 'for dinner', dishes: ['Paneer', 'Dal', 'Biryani', 'Noodles'] },
-  'late night': { why: 'for a late night', dishes: ['Roll', 'Fried Rice', 'Noodles'] },
+  breakfast: { why: 'for breakfast', dishes: ['Dosa', 'Idli', 'Upma', 'Paratha', 'Vada'] },
+  lunch: {
+    why: 'for lunch',
+    dishes: ['Thali', 'Biryani', 'Khichdi', 'Lemon Rice', 'Paneer', 'Dal', 'Dosa'],
+  },
+  snack: {
+    why: 'for an evening snack',
+    dishes: ['Vada Pav', 'Pav Bhaji', 'Chaat', 'Pani Puri', 'Dabeli', 'Vada'],
+  },
+  dinner: { why: 'for dinner', dishes: ['Paneer', 'Dal', 'Biryani', 'Noodles', 'Paratha'] },
+  'late night': { why: 'for a late night', dishes: ['Roll', 'Fried Rice', 'Noodles', 'Dosa'] },
 };
 
 function forWeather(weather: Weather): { why: string; dishes: string[] } | undefined {

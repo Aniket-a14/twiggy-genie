@@ -69,17 +69,17 @@ export function JoinOrder({ code }: { code: string }) {
             </Link>
           </div>
         ) : !group ? (
-          <p className="font-mono text-sm">Opening the shared order…</p>
+          <p className="font-mono text-sm text-board-text">Opening the shared order…</p>
         ) : (
           <>
-            <div className="border-b-2 border-ink pb-3">
-              <p className="font-hand text-lg font-bold text-ballpoint">
+            <div className="border-b-2 border-counter-line pb-3 text-board-text">
+              <p className="font-hand text-lg font-bold text-board-rate">
                 {group.is_host ? 'Your shared order' : `${group.host_name} invited you to order`}
               </p>
               <h1 className="font-display text-4xl leading-none font-extrabold uppercase">
                 {group.restaurant.name}
               </h1>
-              <p className="mt-2 text-sm text-ink/85">
+              <p className="mt-2 text-sm text-board-text/85">
                 {group.is_host
                   ? 'Send this page’s link to friends, and check out from your own bill.'
                   : `Only dishes that suit your diet and allergies are listed. ${group.host_name} pays and confirms.`}

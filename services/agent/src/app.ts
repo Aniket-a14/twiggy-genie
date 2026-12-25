@@ -48,7 +48,11 @@ export async function buildAgent(config: AgentConfig) {
     model,
     mcpUrl: `${config.MCP_URL}/mcp`,
     fixedClock: config.OPENING_HOURS_CLOCK,
-    weather: createWeather(config.WEATHER_URL ?? 'https://api.open-meteo.com/v1/forecast'),
+    weather: createWeather(
+      config.WEATHER_URL ?? 'https://api.open-meteo.com/v1/forecast',
+      fetch,
+      (error) => app.log.warn({ reason: String(error) }, 'the weather could not be read'),
+    ),
   });
 
   const purging = setInterval(

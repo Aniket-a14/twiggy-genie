@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import type { Weather } from '../domain/suggestions.ts';
 
-const TIMEOUT_MS = 1_500;
+const TIMEOUT_MS = 3_000;
 const FRESH_MS = 15 * 60_000;
 const RETRY_MS = 60_000;
 /** WMO codes from drizzle upwards are some kind of falling water. */
@@ -22,7 +22,11 @@ export type ReadWeather = (place: {
 }) => Promise<Weather | undefined>;
 
 /** `url` set to "off" turns it off. */
-export function createWeather(url: string, fetcher: typeof fetch = fetch): ReadWeather {
+export function createWeather(
+  url: string,
+  fetcher: typeof fetch = fetch,
+  failed: (error: unknown) => void = () => undefined,
+): ReadWeather {
   const known = new Map<string, { until: number; weather: Weather | undefined }>();
 
   return async ({ latitude, longitude }) => {
@@ -43,8 +47,9 @@ export function createWeather(url: string, fetcher: typeof fetch = fetch): ReadW
         temperature: current.temperature_2m,
         raining: current.precipitation > 0 || current.weather_code >= WET_CODE,
       };
-    } catch {
+    } catch (error) {
       weather = undefined;
+      failed(error);
     }
     known.set(place, { until: Date.now() + (weather ? FRESH_MS : RETRY_MS), weather });
     return weather;
