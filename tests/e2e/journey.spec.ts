@@ -2,16 +2,22 @@
 import { expect, test } from '@playwright/test';
 
 test('sign up, fill the cart, confirm with Genie and see the order', async ({ page, isMobile }) => {
-  await page.goto('/');
+  // Protected routes redirect signed-out visitors to login.
+  await page.goto('/orders');
   await expect(page).toHaveURL(/\/login/);
-  await page.getByRole('link', { name: 'Create an account' }).click();
+
+  // Signed-out visitors see the order-ticket landing page at / with a path to sign up.
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Bolo, kya khaoge\?/i })).toBeVisible();
+  await page.getByRole('link', { name: 'Create an account' }).first().click();
+  await expect(page).toHaveURL(/\/signup/);
   await page.getByLabel('Name').fill('Asha');
   await page.getByLabel('Email').fill(`asha-${Date.now()}-${Math.random()}@example.com`);
   await page.getByLabel('Password').fill('a-long-test-password');
   await page.getByLabel('peanut').check();
   await page.getByLabel('Budget per order').fill('500');
   await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('heading', { name: 'What are you in the mood for?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bolo, kya khaoge?' })).toBeVisible();
 
   // The session cookie must be out of reach of page scripts.
   expect(await page.evaluate('document.cookie')).not.toContain('twiggy_session');
@@ -42,7 +48,7 @@ test('sign up, fill the cart, confirm with Genie and see the order', async ({ pa
   await page.getByRole('link', { name: 'Orders', exact: true }).click();
   // Wait for the page itself: the same amount is shown several times in the chat.
   await expect(page.getByRole('heading', { name: 'Your orders' })).toBeVisible();
-  await expect(page.getByText('₹390.15')).toBeVisible();
+  await expect(page.getByText('₹390.15').first()).toBeVisible();
 });
 
 test('refuses a write that comes from another site', async ({ request }) => {

@@ -1,7 +1,9 @@
 'use client';
 
 import { ALLERGENS, CITIES, DIETS } from '@twiggy/contracts/vocabulary';
+import { ShieldAlert } from 'lucide-react';
 import { Field, Input, inputClass } from '@/components/ui/field';
+import { cn } from '@/lib/utils';
 
 const DIET_LABELS = {
   veg: 'Vegetarian',
@@ -33,8 +35,8 @@ export function ProfileFields({
     });
 
   return (
-    <>
-      <div className="grid grid-cols-2 gap-3">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Diet">
           <select
             className={inputClass}
@@ -60,34 +62,48 @@ export function ProfileFields({
           </select>
         </Field>
       </div>
+
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium">Allergies</legend>
+        <legend className="mb-2 flex items-center gap-1.5 font-mono text-xs font-bold text-ink">
+          <ShieldAlert className="size-3.5 text-nonveg" aria-hidden="true" />
+          <span>Allergies (tick any to block)</span>
+        </legend>
         <div className="flex flex-wrap gap-2">
-          {ALLERGENS.map((allergen) => (
-            <label
-              key={allergen}
-              className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-sm has-checked:border-brand has-checked:bg-brand-soft"
-            >
-              <input
-                type="checkbox"
-                checked={value.allergens.includes(allergen)}
-                onChange={(event) => toggle(allergen, event.target.checked)}
-                className="accent-brand"
-              />
-              {allergen.replace('_', ' ')}
-            </label>
-          ))}
+          {ALLERGENS.map((allergen) => {
+            const checked = value.allergens.includes(allergen);
+            return (
+              <label
+                key={allergen}
+                className={cn(
+                  'flex cursor-pointer items-center gap-2 rounded-[2px] border px-2.5 py-1.5 font-mono text-xs font-bold transition-colors',
+                  checked
+                    ? 'border-nonveg bg-bill-pink text-nonveg'
+                    : 'border-ink/40 bg-thermal text-ink hover:border-ink hover:bg-bill-yellow/60',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(event) => toggle(allergen, event.target.checked)}
+                  className="accent-nonveg"
+                />
+                <span>{allergen.replace('_', ' ')}</span>
+              </label>
+            );
+          })}
         </div>
       </fieldset>
+
       <Field label="Budget per order (₹, optional)" hint="Includes delivery fee and tax">
         <Input
           type="number"
           min={1}
           inputMode="numeric"
+          placeholder="e.g. 500"
           value={value.budget}
           onChange={(event) => set({ budget: event.target.value })}
         />
       </Field>
-    </>
+    </div>
   );
 }
