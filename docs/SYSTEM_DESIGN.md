@@ -48,17 +48,18 @@ PLACED > ACCEPTED > PREPARING > OUT_FOR_DELIVERY > DELIVERED; CANCELLED only fro
 ETA minutes = max prep_minutes in cart + ceil(haversine km / 20 * 60).
 
 ## 6. MCP tools
-| Tool | Main input |
-|---|---|
-| search_restaurants | query?, cuisine?, min_spice?, max_spice?, max_price?, max_total?, max_eta_minutes?, min_rating?, exclude_allergens? |
-| get_menu | restaurant_id, min_spice?, max_spice?, max_price?, exclude_allergens? |
-| add_to_cart | dish_id, quantity, mode (add or set), max_total?, allow_over_budget?, replace_cart? |
-| view_cart | none |
-| preview_order | none |
-| place_order | confirmation_id, approve_high_value? |
-| track_order | order_id |
-| cancel_order | order_id |
-City, diet and allergens come from the profile. Errors are `{code, message, details, request_id}`.
+
+| Tool                                                                                               | Main input                                                                                                          |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| search_restaurants                                                                                 | query?, cuisine?, min_spice?, max_spice?, max_price?, max_total?, max_eta_minutes?, min_rating?, exclude_allergens? |
+| get_menu                                                                                           | restaurant_id, min_spice?, max_spice?, max_price?, exclude_allergens?                                               |
+| add_to_cart                                                                                        | dish_id, quantity, mode (add or set), max_total?, allow_over_budget?, replace_cart?                                 |
+| view_cart                                                                                          | none                                                                                                                |
+| preview_order                                                                                      | none                                                                                                                |
+| place_order                                                                                        | confirmation_id, approve_high_value?                                                                                |
+| track_order                                                                                        | order_id                                                                                                            |
+| cancel_order                                                                                       | order_id                                                                                                            |
+| City, diet and allergens come from the profile. Errors are `{code, message, details, request_id}`. |
 
 ## 7. Agent
 

@@ -1,0 +1,14 @@
+{
+  "name": "@twiggy/tests",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@twiggy/contracts": "workspace:*",
+    "vitest": "5.1.2"
+  }
+}

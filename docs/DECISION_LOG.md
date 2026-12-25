@@ -172,6 +172,7 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Selected: the design as written. A detailed implementation plan follows before any code.
 
 ## PLAN-001 Implementation plan
+
 - Status: Approved (2026-12-25).
 - Context: end-to-end plan to meet the Sunday deadline.
 - Alternatives: the options offered in the planning interview.
@@ -180,6 +181,7 @@ Each entry records context, alternatives, recommendation, trade-offs and risks. 
 - Risks: see the plan's risk table.
 
 ## ENG-002 Implementation choices made while building
+
 - Status: Implemented (2026-12-25). Small choices, reported to the owner.
 - Plain SQL migrations with the Drizzle query builder, so drizzle-kit is not needed.
 - Node 26 built-ins for Argon2id and for running TypeScript directly, so there is no build step and no native module.

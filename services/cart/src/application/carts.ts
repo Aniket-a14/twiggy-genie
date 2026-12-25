@@ -1,0 +1,137 @@
+import {
+  type AddToCartRequest,
+  type CartSnapshot,
+  profileSchema,
+  quoteResponseSchema,
+  toPaise,
+  toRupees,
+} from '@twiggy/contracts';
+import { AppError, type CallContext, notFound, type ServiceClient } from '@twiggy/service-kit';
+import {
+  type CartLine,
+  type CartStore,
+  isLocked,
+  type StoredCart,
+} from '../infrastructure/store.ts';
+import { budgetReason, cartView, emptyCart, overBudget, spendingLimit } from './view.ts';
+
+const MAX_QUANTITY = 50;
+const WRITE_ATTEMPTS = 3;
+
+export interface Dependencies {
+  store: CartStore;
+  catalog: ServiceClient;
+  identity: ServiceClient;
+}
+
+export function createCarts({ store, catalog, identity }: Dependencies) {
+  const quote = (lines: CartLine[], context: CallContext) =>
+    catalog('/v1/internal/quote', {
+      ...context,
+      method: 'POST',
+      body: { items: lines },
+      response: quoteResponseSchema,
+      idempotent: true,
+    });
+
+  async function view(userId: string, context: CallContext): Promise<CartSnapshot> {
+    const stored = await store.load(userId);
+    if (stored.lines.length === 0) {
+      const profile = await identity('/v1/profile', { ...context, response: profileSchema });
+      return emptyCart(stored.version, profile.version);
+    }
+    return cartView(stored, await quote(stored.lines, context));
+  }
+
+  /** The cart as it would be after the request, after every rule has passed. */
+  async function plan(stored: StoredCart, request: AddToCartRequest, context: CallContext) {
+    const kept = request.replace_cart ? [] : stored.lines;
+    const current = kept.find((line) => line.dish_id === request.dish_id)?.quantity ?? 0;
+    const quantity = request.mode === 'set' ? request.quantity : current + request.quantity;
+    if (request.mode === 'add' && request.quantity === 0) {
+      throw new AppError('VALIDATION_FAILED', 'To remove a dish use mode "set" with quantity 0');
+    }
+    if (quantity > MAX_QUANTITY) {
+      throw new AppError('VALIDATION_FAILED', `A cart holds at most ${MAX_QUANTITY} of one dish`);
+    }
+    if (quantity === 0 && current === 0 && !request.replace_cart)
+      throw notFound('Dish in the cart');
+
+    const line = { dish_id: request.dish_id, quantity };
+    const lines =
+      quantity === 0
+        ? kept.filter((item) => item.dish_id !== request.dish_id)
+        : current === 0
+          ? [...kept, line]
+          : kept.map((item) => (item.dish_id === request.dish_id ? line : item));
+
+    if (lines.length === 0) {
+      return { restaurantId: null, requestLimitPaise: null, approvedTotalPaise: null, lines };
+    }
+    const requestLimitPaise =
+      request.max_total === undefined
+        ? request.replace_cart
+          ? null
+          : stored.requestLimitPaise
+        : toPaise(request.max_total);
+
+    const priced = await quote(lines, context).catch((error: unknown) => {
+      if (error instanceof AppError && error.code === 'DIFFERENT_RESTAURANT') {
+        throw new AppError(
+          'DIFFERENT_RESTAURANT',
+          'The cart holds dishes from another restaurant. Ask the user whether to replace it',
+          { cart_restaurant_id: stored.restaurantId },
+        );
+      }
+      throw error;
+    });
+
+    let approvedTotalPaise = request.replace_cart ? null : stored.approvedTotalPaise;
+    // Taking things out is always allowed; only putting more in has to pass the rules.
+    if (quantity > current) {
+      const added = priced.items.find((item) => item.dish.id === request.dish_id);
+      const blocked = added?.blocked_by[0] ?? priced.blocked_by[0];
+      if (blocked) throw new AppError(blocked.code, blocked.message);
+
+      const limit = spendingLimit(priced.profile.budget, requestLimitPaise);
+      if (request.allow_over_budget) approvedTotalPaise = toPaise(priced.total);
+      else if (limit !== null && overBudget(priced.total, limit, approvedTotalPaise)) {
+        throw new AppError('BUDGET_EXCEEDED', budgetReason(priced.total, limit).message, {
+          total: priced.total,
+          limit: toRupees(limit),
+        });
+      }
+    }
+    return { restaurantId: priced.restaurant.id, requestLimitPaise, approvedTotalPaise, lines };
+  }
+
+  return {
+    view,
+
+    async add(userId: string, request: AddToCartRequest, context: CallContext) {
+      for (let attempt = 1; attempt <= WRITE_ATTEMPTS; attempt++) {
+        const stored = await store.load(userId);
+        if (isLocked(stored)) {
+          throw new AppError('CART_LOCKED', 'This cart is being ordered right now');
+        }
+        const change = await plan(stored, request, context);
+        if (await store.save(userId, stored.version, change)) return view(userId, context);
+      }
+      throw new AppError('CART_CHANGED', 'The cart is changing too quickly. Try again');
+    },
+
+    async clear(userId: string, context: CallContext) {
+      const stored = await store.load(userId);
+      const cleared = await store.save(userId, stored.version, {
+        restaurantId: null,
+        requestLimitPaise: null,
+        approvedTotalPaise: null,
+        lines: [],
+      });
+      if (!cleared) throw new AppError('CART_LOCKED', 'This cart is being changed or ordered');
+      return view(userId, context);
+    },
+  };
+}
+
+export type Carts = ReturnType<typeof createCarts>;

@@ -1,0 +1,19 @@
+{
+  "name": "@twiggy/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "2.1.3",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@twiggy/contracts": "workspace:*",
+    "@twiggy/service-kit": "workspace:*",
+    "fastify": "catalog:",
+    "zod": "catalog:"
+  }
+}

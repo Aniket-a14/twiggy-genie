@@ -50,6 +50,8 @@ export async function createServer({ name, config, checkHealth, healthDetails }:
         req: (request) => ({ method: request.method, path: request.url?.split('?')[0] }),
       },
     },
+    // Set only when a reverse proxy we control sits in front.
+    trustProxy: process.env.TRUST_PROXY === 'true',
     genReqId: (request) => {
       const incoming = request.headers['x-request-id'];
       return typeof incoming === 'string' && REQUEST_ID.test(incoming) ? incoming : randomUUID();
