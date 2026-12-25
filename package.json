@@ -16,6 +16,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "test:integration": "vitest run --config tests/vitest.config.ts",
+    "test:e2e": "pnpm --filter @twiggy/tests exec playwright test",
     "eval": "node scripts/evaluation/src/run.ts"
   },
   "devDependencies": {

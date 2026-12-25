@@ -232,6 +232,12 @@ describe('budget and restaurant gates', () => {
     expect(test.calls.at(-1)?.args).toEqual({ dish_id: 'D0001', allow_over_budget: true });
   });
 
+  it('drops the nulls some models send for arguments they leave out', async () => {
+    const test = harness({ search_restaurants: () => ok({ total_restaurants: 0 }) });
+    await test.send('food', [{ tool: 'search_restaurants', args: { cuisine: null, limit: null } }]);
+    expect(test.calls[0]?.args).toEqual({ limit: 5 });
+  });
+
   it('applies a limit from chat that the model leaves out or raises', async () => {
     const test = harness({});
     await test.send('something under 300', [

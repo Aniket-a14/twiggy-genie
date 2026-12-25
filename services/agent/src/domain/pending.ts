@@ -36,11 +36,27 @@ export function modelSchema(tool: string, schema: Record<string, unknown>) {
   const properties = (schema.properties ?? {}) as Record<string, unknown>;
   const required = (schema.required ?? []) as string[];
   const blocked = CONSENT_FLAGS[tool] ?? [];
+  const offered = { ...withoutConsentFlags(tool, properties), ...MODEL_ONLY[tool] };
   return {
     ...schema,
-    properties: { ...withoutConsentFlags(tool, properties), ...MODEL_ONLY[tool] },
+    properties: Object.fromEntries(
+      Object.entries(offered).map(([name, value]) => [
+        name,
+        required.includes(name) ? value : nullable(value),
+      ]),
+    ),
     required: required.filter((name) => !blocked.includes(name)),
   };
+}
+
+/** Some models send null for an argument they mean to leave out, and some providers check that. */
+function nullable(schema: unknown) {
+  const { description, ...rest } = schema as Record<string, unknown>;
+  return { ...(description ? { description } : {}), anyOf: [rest, { type: 'null' }] };
+}
+
+export function withoutNulls(args: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== null));
 }
 
 /** Tools the model is never offered. Orders are placed by code after the user agrees. */

@@ -17,6 +17,7 @@ import {
   modelSchema,
   type Pending,
   withoutConsentFlags,
+  withoutNulls,
 } from '../domain/pending.ts';
 import * as say from '../domain/replies.ts';
 import type { Emit, ToolBox, ToolOutcome, TurnStore } from './ports.ts';
@@ -184,7 +185,7 @@ function createTurn(context: TurnContext) {
         if (gate.question) {
           return { error: 'WAIT_FOR_USER', message: 'The user has to answer a question first' };
         }
-        const { note, ...args } = withoutConsentFlags(tool, raw);
+        const { note, ...args } = withoutConsentFlags(tool, withoutNulls(raw));
         if (tool === 'search_restaurants') args.limit ??= SEARCH_RESULTS;
         // The user's own words outrank whatever the model passed, or forgot to pass.
         if (limit !== undefined && LIMITED_TOOLS.includes(tool)) {

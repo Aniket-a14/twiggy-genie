@@ -1,0 +1,52 @@
+/** From signing up to a placed order, as a person would do it. */
+import { expect, test } from '@playwright/test';
+
+test('sign up, fill the cart, confirm with Genie and see the order', async ({ page, isMobile }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByRole('link', { name: 'Create an account' }).click();
+  await page.getByLabel('Name').fill('Asha');
+  await page.getByLabel('Email').fill(`asha-${Date.now()}-${Math.random()}@example.com`);
+  await page.getByLabel('Password').fill('a-long-test-password');
+  await page.getByLabel('peanut').check();
+  await page.getByLabel('Budget per order').fill('500');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'What are you in the mood for?' })).toBeVisible();
+
+  // The session cookie must be out of reach of page scripts.
+  expect(await page.evaluate('document.cookie')).not.toContain('twiggy_session');
+
+  const added = await page.request.post('/api/twiggy/cart/items', {
+    data: { dish_id: 'D0001' },
+    headers: { origin: new URL(page.url()).origin },
+  });
+  expect(added.status()).toBe(200);
+  await page.reload();
+  if (isMobile) await page.getByRole('button', { name: /in cart/ }).click();
+  const cart = page.getByRole('button', { name: 'Check out with Genie' });
+  await expect(cart).toBeVisible();
+  await expect(page.getByText('₹390.15').filter({ visible: true }).first()).toBeVisible();
+
+  // A second portion would pass ₹500, and the server says no.
+  await page
+    .getByRole('button', { name: /^One more/ })
+    .filter({ visible: true })
+    .click();
+  await expect(page.getByRole('alert').filter({ visible: true }).first()).toContainText('500');
+
+  await cart.click();
+  await page.getByRole('button', { name: 'Yes, place it' }).click();
+  await expect(page.getByText(/your order is placed/)).toBeVisible();
+  await expect(page.getByText('place_order', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Orders', exact: true }).click();
+  await expect(page.getByText('₹390.15')).toBeVisible();
+});
+
+test('refuses a write that comes from another site', async ({ request }) => {
+  const response = await request.post('/api/twiggy/cart/items', {
+    data: { dish_id: 'D0001' },
+    headers: { origin: 'https://attacker.example' },
+  });
+  expect(response.status()).toBe(403);
+});
