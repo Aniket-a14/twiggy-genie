@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import type { Metadata, Viewport } from 'next';
 import { Barlow_Condensed, Courier_Prime, Kalam, Mukta } from 'next/font/google';
 import type { ReactNode } from 'react';
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body className="min-h-dvh antialiased selection:bg-bill-yellow selection:text-ink">
         {children}
+        <Analytics />
       </body>
     </html>
   );
